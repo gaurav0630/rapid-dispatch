@@ -1,0 +1,21 @@
+# One command to start everything: `docker compose up`
+# For now only Postgres; the backend and frontend services get added as we build them.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rapid
+      POSTGRES_PASSWORD: rapid
+      POSTGRES_DB: rapid_dispatch
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rapid -d rapid_dispatch"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
