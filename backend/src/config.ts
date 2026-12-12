@@ -2,5 +2,5 @@
 export const config = {
   port: Number(process.env.PORT ?? 4000),
   databaseUrl:
-    process.env.DATABASE_URL ?? 'postgres://rapid:rapid@localhost:5432/rapid_dispatch',
+    process.env.DATABASE_URL ?? 'postgres://rapid:rapid@localhost:5433/rapid_dispatch',
 };
