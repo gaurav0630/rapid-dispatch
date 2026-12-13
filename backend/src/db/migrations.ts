@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Client } from 'pg';
+import type { ClientBase } from 'pg';
 
 // backend/migrations, found relative to this file so it works from src/ (tsx) and dist/ (node).
 const MIGRATIONS_DIR = fileURLToPath(new URL('../../migrations/', import.meta.url));
@@ -16,7 +16,7 @@ const MIGRATION_LOCK_ID = 727_001;
  * so a file is either fully applied and recorded, or not applied at all.
  * Returns the names of the files applied by this call.
  */
-export async function runMigrations(client: Client): Promise<string[]> {
+export async function runMigrations(client: ClientBase): Promise<string[]> {
   await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_ID]);
   try {
     await client.query(`
