@@ -5,13 +5,14 @@ import swaggerUi from 'swagger-ui-express';
 import { ambulancesRouter } from './ambulances/routes.js';
 import { bookingsRouter } from './bookings/routes.js';
 import { openApiSpec } from './docs/openapi.js';
+import type { Queue } from './queue/queue.js';
 import { errorHandler, notFoundHandler } from './errors.js';
 
-export type AppDeps = { pool: Pool };
+export type AppDeps = { pool: Pool; queue: Queue };
 
 // createApp() is separate from index.ts so tests can build the app without opening a port.
-// The pool is passed in (not imported) so tests can give it their own.
-export function createApp({ pool }: AppDeps): Express {
+// The pool and queue are passed in (not imported) so tests can give their own.
+export function createApp({ pool, queue }: AppDeps): Express {
   const app = express();
   app.use(cors());
   app.use(express.json());
@@ -20,7 +21,7 @@ export function createApp({ pool }: AppDeps): Express {
     res.json({ status: 'ok' });
   });
 
-  app.use('/bookings', bookingsRouter(pool));
+  app.use('/bookings', bookingsRouter(pool, queue));
   app.use('/ambulances', ambulancesRouter(pool));
 
   // API docs: interactive Swagger UI at /docs, raw OpenAPI spec at /openapi.json.

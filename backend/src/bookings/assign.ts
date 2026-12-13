@@ -4,6 +4,8 @@ import { withTransaction } from '../db/transaction.js';
 import { type BookingStatus, transition } from '../domain/bookingStatus.js';
 import { pickAmbulance } from '../domain/dispatch.js';
 import { HttpError } from '../errors.js';
+import type { Queue } from '../queue/queue.js';
+import { publishAfterCommit } from './events.js';
 import { type BookingWithHistory, findBookingWithHistory } from './repository.js';
 import type { BookingPriority } from './schemas.js';
 
@@ -31,13 +33,33 @@ type LockedBooking = {
   requestedType: 'BLS' | 'ALS';
 };
 
-type Choice = { ambulanceId: string; note: string };
+type Choice = { ambulanceId: string; callSign: string; note: string };
 
 export async function assignBooking(
   pool: Pool,
+  queue: Queue,
   bookingId: string,
   ambulanceId?: string,
 ): Promise<BookingWithHistory> {
+  const { booking, callSign } = await assignInTransaction(pool, bookingId, ambulanceId);
+
+  await publishAfterCommit(queue, {
+    type: 'booking.assigned',
+    bookingId: booking.id,
+    callerPhone: booking.callerPhone,
+    patientName: booking.patientName,
+    pickupAddress: booking.pickupAddress,
+    ambulanceCallSign: callSign,
+    occurredAt: new Date().toISOString(),
+  });
+  return booking;
+}
+
+async function assignInTransaction(
+  pool: Pool,
+  bookingId: string,
+  ambulanceId?: string,
+): Promise<{ booking: BookingWithHistory; callSign: string }> {
   try {
     return await withTransaction(pool, async (client) => {
       // 1. Lock the booking, then check it can move to 'assigned'.
@@ -70,7 +92,7 @@ export async function assignBooking(
         [bookingId, booking.status, choice.ambulanceId, choice.note],
       );
 
-      return (await findBookingWithHistory(client, bookingId))!;
+      return { booking: (await findBookingWithHistory(client, bookingId))!, callSign: choice.callSign };
     });
   } catch (err) {
     if (isOneActiveBookingViolation(err)) {
@@ -100,7 +122,7 @@ async function lockRequestedAmbulance(client: PoolClient, ambulanceId: string): 
   if (active.rowCount) {
     throw new HttpError(409, 'ambulance_unavailable', `${ambulance.callSign} is already on another booking`);
   }
-  return { ambulanceId, note: `Manually assigned ${ambulance.callSign}` };
+  return { ambulanceId, callSign: ambulance.callSign, note: `Manually assigned ${ambulance.callSign}` };
 }
 
 /**
@@ -125,6 +147,7 @@ async function lockAndPickNearest(client: PoolClient, booking: LockedBooking): P
   const why = pick.reason === 'als_preferred' ? 'nearest free ALS' : 'nearest free unit';
   return {
     ambulanceId: pick.ambulance.id,
+    callSign: pick.ambulance.callSign,
     note: `Auto-assigned ${pick.ambulance.callSign} (${why}, ${pick.distanceKm.toFixed(1)} km)`,
   };
 }

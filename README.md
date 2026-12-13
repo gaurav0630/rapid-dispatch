@@ -22,13 +22,38 @@ cd frontend && npm install && npm run dev  # UI on http://localhost:3000
 
 API docs (Swagger UI, try requests from the browser): http://localhost:4000/docs. Raw OpenAPI spec: http://localhost:4000/openapi.json
 
+By default notifications use an in-memory queue, and the SMS consumer runs inside the API, so SMS lines appear in the API's log. To use SQS with a separate consumer:
+
+```bash
+docker compose up -d localstack                    # local SQS on :4566
+cd backend && QUEUE_DRIVER=sqs npm run dev         # API publishes to SQS
+cd backend && QUEUE_DRIVER=sqs npm run consumer    # separate process, logs each SMS
+```
+
 ## Design choices
 
-_TBD_
+### Notifications queue
+
+Assigning an ambulance and completing a trip each publish an event (`booking.assigned`, `booking.completed`). A consumer turns each event into an SMS for the caller. There is no SMS provider here, so the SMS is logged, with the phone number masked. The app depends only on a small `Queue` interface (`publish`, `subscribe`), with two implementations chosen by `QUEUE_DRIVER`:
+
+| | In-memory (default) | SQS (LocalStack locally) |
+|---|---|---|
+| Setup | None | LocalStack container, AWS SDK |
+| Consumer runs | Inside the API process | As a separate process (`npm run consumer`) |
+| API restarts or crashes | Undelivered events are lost | Events wait in the queue |
+| Consumer fails | Error logged, no retry | Message not deleted, so SQS redelivers it |
+| Scaling | One process only | Several API instances and consumers can share the queue |
+| Delivery | At most once | At least once, so the consumer must cope with duplicates |
+
+**Why a queue at all:** sending an SMS is slow and can fail. It shouldn't delay the dispatcher's request, and an SMS outage must never block or roll back an assignment.
+
+**Why both implementations:** the in-memory queue keeps development and tests free of extra services and fast. SQS is what production needs. Because both follow one interface, switching is a config change, and the booking code doesn't know which one is running.
+
+**Publish after commit:** events are published only after the database transaction commits, so nobody gets an SMS for an assignment that was rolled back. If publishing then fails (for example SQS is unreachable), the assignment is kept and the request still succeeds, because the dispatch matters more than the SMS. The error is logged and that SMS is lost. The proper fix is a **transactional outbox**: write the event to an `outbox` table in the same transaction as the booking change, and have a background worker publish and mark rows. That gives no lost events and no events for rolled-back changes, at the cost of one more table and a worker.
 
 ## Known gaps / what I'd do next
 
-_TBD_
+- **Notifications:** add a transactional outbox (see above), and a dead-letter queue so a message that keeps failing stops being retried forever. Also store each processed event id in the consumer, so a redelivered SQS message doesn't send a second SMS.
 
 ## How I used AI tools
 

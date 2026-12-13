@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
+import { InMemoryQueue } from '../queue/inMemoryQueue.js';
 
 // No database needed: pg.Pool only connects when a query runs, and these routes don't query.
 const pool = new pg.Pool();
@@ -10,7 +11,7 @@ let server: Server;
 let baseUrl: string;
 
 beforeAll(async () => {
-  server = createApp({ pool }).listen(0);
+  server = createApp({ pool, queue: new InMemoryQueue() }).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
 });

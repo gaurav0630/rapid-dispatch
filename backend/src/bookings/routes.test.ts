@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
+import { InMemoryQueue } from '../queue/inMemoryQueue.js';
 import { config } from '../config.js';
 import { runMigrations } from '../db/migrations.js';
 
@@ -17,7 +18,7 @@ beforeAll(async () => {
   const client = await pool.connect();
   await runMigrations(client);
   client.release();
-  server = createApp({ pool }).listen(0); // port 0 = any free port
+  server = createApp({ pool, queue: new InMemoryQueue() }).listen(0); // port 0 = any free port
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
 });

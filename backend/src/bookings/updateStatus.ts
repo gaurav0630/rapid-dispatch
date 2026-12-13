@@ -2,6 +2,8 @@ import type { Pool } from 'pg';
 import { withTransaction } from '../db/transaction.js';
 import { type BookingStatus, cancel, transition } from '../domain/bookingStatus.js';
 import { HttpError } from '../errors.js';
+import type { Queue } from '../queue/queue.js';
+import { publishAfterCommit } from './events.js';
 import { type BookingWithHistory, findBookingWithHistory } from './repository.js';
 import type { UpdateStatusInput } from './schemas.js';
 
@@ -17,14 +19,40 @@ import type { UpdateStatusInput } from './schemas.js';
  */
 export async function updateBookingStatus(
   pool: Pool,
+  queue: Queue,
   bookingId: string,
   input: UpdateStatusInput,
 ): Promise<BookingWithHistory> {
+  const { booking, callSign } = await updateInTransaction(pool, bookingId, input);
+
+  // Only 'completed' sends an SMS. Assigned is published by assignBooking.
+  if (booking.status === 'completed' && callSign) {
+    await publishAfterCommit(queue, {
+      type: 'booking.completed',
+      bookingId: booking.id,
+      callerPhone: booking.callerPhone,
+      patientName: booking.patientName,
+      ambulanceCallSign: callSign,
+      occurredAt: new Date().toISOString(),
+    });
+  }
+  return booking;
+}
+
+async function updateInTransaction(
+  pool: Pool,
+  bookingId: string,
+  input: UpdateStatusInput,
+): Promise<{ booking: BookingWithHistory; callSign: string | null }> {
   return withTransaction(pool, async (client) => {
     // FOR UPDATE: two status changes to the same booking take turns, and the second one
     // is checked against the status the first one just wrote.
-    const { rows } = await client.query<{ status: BookingStatus; ambulanceId: string | null }>(
-      `SELECT status, ambulance_id AS "ambulanceId" FROM bookings WHERE id = $1 FOR UPDATE`,
+    // FOR UPDATE OF b: lock only the booking row; the join just reads the call sign for the SMS.
+    const { rows } = await client.query<{ status: BookingStatus; ambulanceId: string | null; callSign: string | null }>(
+      `SELECT b.status, b.ambulance_id AS "ambulanceId", a.call_sign AS "callSign"
+       FROM bookings b LEFT JOIN ambulances a ON a.id = b.ambulance_id
+       WHERE b.id = $1
+       FOR UPDATE OF b`,
       [bookingId],
     );
     const booking = rows[0];
@@ -43,6 +71,6 @@ export async function updateBookingStatus(
       [bookingId, booking.status, move.status, booking.ambulanceId, input.note ?? null],
     );
 
-    return (await findBookingWithHistory(client, bookingId))!;
+    return { booking: (await findBookingWithHistory(client, bookingId))!, callSign: booking.callSign };
   });
 }
