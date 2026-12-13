@@ -1,0 +1,152 @@
+import { z } from 'zod';
+import { BOOKING_STATUSES } from '../domain/bookingStatus.js';
+import { createBookingSchema } from '../bookings/schemas.js';
+
+// OpenAPI 3.0 description of the API, shown by Swagger UI at /docs.
+// The request body schema is generated from the zod schema the route actually uses,
+// so the docs can't drift from the validation. Responses are written by hand.
+
+const bookingStatus = { type: 'string', enum: [...BOOKING_STATUSES] };
+const nullableUuid = { type: 'string', format: 'uuid', nullable: true };
+const dateTime = { type: 'string', format: 'date-time' };
+
+const errorResponse = (description: string, example: object) => ({
+  description,
+  content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' }, example } },
+});
+
+export const openApiSpec = {
+  openapi: '3.0.3',
+  info: {
+    title: 'RapidDispatch API',
+    version: '0.1.0',
+    description: 'Ambulance booking and dispatch for Hyderabad.',
+  },
+  paths: {
+    '/health': {
+      get: {
+        tags: ['System'],
+        summary: 'Liveness check',
+        responses: {
+          200: {
+            description: 'API is up',
+            content: { 'application/json': { example: { status: 'ok' } } },
+          },
+        },
+      },
+    },
+    '/bookings': {
+      post: {
+        tags: ['Bookings'],
+        summary: 'Create a booking',
+        description: 'Creates a booking in status `pending` with its first history entry.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: z.toJSONSchema(createBookingSchema, { io: 'input', target: 'openapi-3.0' }),
+              example: {
+                patientName: 'Ravi Kumar',
+                callerPhone: '+919876543210',
+                pickupAddress: 'Road No. 12, Banjara Hills',
+                pickupLat: 17.4156,
+                pickupLng: 78.4347,
+                requestedType: 'ALS',
+                notes: 'Chest pain, conscious',
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Booking created',
+            headers: { Location: { schema: { type: 'string' }, description: 'URL of the new booking' } },
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/BookingWithHistory' } } },
+          },
+          400: errorResponse('Invalid body or malformed JSON', {
+            error: {
+              code: 'validation_error',
+              message: 'Request is invalid',
+              details: [{ field: 'pickupLat', message: 'pickupLat must be inside Hyderabad' }],
+            },
+          }),
+        },
+      },
+    },
+    '/bookings/{id}': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'Get a booking with its status history',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          200: {
+            description: 'The booking',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/BookingWithHistory' } } },
+          },
+          400: errorResponse('id is not a UUID', {
+            error: {
+              code: 'validation_error',
+              message: 'Request is invalid',
+              details: [{ field: 'id', message: 'id must be a valid UUID' }],
+            },
+          }),
+          404: errorResponse('No booking with this id', {
+            error: { code: 'booking_not_found', message: 'No booking with id 00000000-0000-4000-8000-000000000000' },
+          }),
+        },
+      },
+    },
+  },
+  components: {
+    schemas: {
+      StatusChange: {
+        type: 'object',
+        properties: {
+          fromStatus: { ...bookingStatus, nullable: true, description: 'null for the first entry' },
+          toStatus: bookingStatus,
+          ambulanceId: nullableUuid,
+          note: { type: 'string', nullable: true },
+          changedAt: dateTime,
+        },
+      },
+      BookingWithHistory: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          patientName: { type: 'string' },
+          callerPhone: { type: 'string' },
+          pickupAddress: { type: 'string' },
+          pickupLat: { type: 'number' },
+          pickupLng: { type: 'number' },
+          requestedType: { type: 'string', enum: ['BLS', 'ALS'] },
+          notes: { type: 'string', nullable: true },
+          status: bookingStatus,
+          ambulanceId: nullableUuid,
+          createdAt: dateTime,
+          updatedAt: dateTime,
+          history: { type: 'array', items: { $ref: '#/components/schemas/StatusChange' } },
+        },
+      },
+      Error: {
+        type: 'object',
+        properties: {
+          error: {
+            type: 'object',
+            required: ['code', 'message'],
+            properties: {
+              code: { type: 'string' },
+              message: { type: 'string' },
+              details: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: { field: { type: 'string' }, message: { type: 'string' } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};

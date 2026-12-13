@@ -1,7 +1,9 @@
 import express, { type Express } from 'express';
 import cors from 'cors';
 import type { Pool } from 'pg';
+import swaggerUi from 'swagger-ui-express';
 import { bookingsRouter } from './bookings/routes.js';
+import { openApiSpec } from './docs/openapi.js';
 import { errorHandler, notFoundHandler } from './errors.js';
 
 export type AppDeps = { pool: Pool };
@@ -18,6 +20,12 @@ export function createApp({ pool }: AppDeps): Express {
   });
 
   app.use('/bookings', bookingsRouter(pool));
+
+  // API docs: interactive Swagger UI at /docs, raw OpenAPI spec at /openapi.json.
+  app.get('/openapi.json', (_req, res) => {
+    res.json(openApiSpec);
+  });
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
   // Order matters: these run only if no route above handled the request.
   app.use(notFoundHandler);

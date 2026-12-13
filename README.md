@@ -20,6 +20,8 @@ cd backend && npm install && npm run migrate && npm run seed && npm run dev   # 
 cd frontend && npm install && npm run dev  # UI on http://localhost:3000
 ```
 
+API docs (Swagger UI, try requests from the browser): http://localhost:4000/docs. Raw OpenAPI spec: http://localhost:4000/openapi.json
+
 ## Design choices
 
 _TBD_
