@@ -1,0 +1,191 @@
+.layout {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 24px;
+  padding: 24px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.muted {
+  opacity: 0.65;
+  font-size: 0.85rem;
+}
+
+/* ---------- form ---------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  border-radius: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  flex: 1;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.form input,
+.form select,
+.form textarea {
+  padding: 6px 8px;
+  font: inherit;
+  border: 1px solid rgba(127, 127, 127, 0.5);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  width: 100%;
+}
+
+.fieldError {
+  color: #d93025;
+}
+
+.layout button {
+  padding: 6px 12px;
+  font: inherit;
+  border: 1px solid rgba(127, 127, 127, 0.5);
+  border-radius: 4px;
+  background: #1a73e8;
+  color: white;
+  cursor: pointer;
+}
+
+.layout button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ---------- board ---------- */
+.boardArea {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.boardHeader {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.column h2,
+.form h2 {
+  font-size: 1rem;
+}
+
+/* ---------- card ---------- */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  border-left-width: 5px;
+  background: var(--background);
+  font-size: 0.9rem;
+}
+
+.critical {
+  border-left-color: #d93025;
+}
+.high {
+  border-left-color: #f29900;
+}
+.normal {
+  border-left-color: #9aa0a6;
+}
+
+.cardHeader {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.cardHeader .muted {
+  margin-left: auto;
+}
+
+.badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  border: 1px solid rgba(127, 127, 127, 0.5);
+}
+
+.badge_critical {
+  background: #d93025;
+  color: white;
+  border-color: #d93025;
+}
+.badge_high {
+  background: #f29900;
+  color: black;
+  border-color: #f29900;
+}
+
+.patient {
+  font-weight: bold;
+}
+
+.notes {
+  font-style: italic;
+}
+
+.ambulance {
+  font-weight: bold;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* ---------- errors ---------- */
+.error {
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid #d93025;
+  background: rgba(217, 48, 37, 0.1);
+  color: #d93025;
+  font-size: 0.85rem;
+}
+
+.error ul {
+  margin: 4px 0 0 16px;
+}
