@@ -4,6 +4,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { config } from '../config.js';
 import { runMigrations } from './migrations.js';
+import { BOOKING_STATUSES } from '../domain/bookingStatus.js';
 
 const client = new pg.Client({ connectionString: config.databaseUrl });
 
@@ -43,6 +44,15 @@ describe('migrations', () => {
     await client.query('ROLLBACK'); // runMigrations manages its own transactions
     expect(await runMigrations(client)).toEqual([]);
     await client.query('BEGIN');
+  });
+});
+
+describe('booking_status enum', () => {
+  it('matches BOOKING_STATUSES in the domain code, in order', async () => {
+    const { rows } = await client.query<{ value: string }>(
+      'SELECT unnest(enum_range(NULL::booking_status))::text AS value',
+    );
+    expect(rows.map((r) => r.value)).toEqual([...BOOKING_STATUSES]);
   });
 });
 
