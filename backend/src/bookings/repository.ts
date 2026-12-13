@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { BookingStatus } from '../domain/bookingStatus.js';
-import type { CreateBookingInput } from './schemas.js';
+import type { BookingPriority, CreateBookingInput, ListBookingsQuery } from './schemas.js';
 
 // SQL lives here so routes stay about HTTP. Rows are mapped to camelCase API objects.
 
@@ -20,6 +20,7 @@ export type Booking = {
   pickupLat: number;
   pickupLng: number;
   requestedType: 'BLS' | 'ALS';
+  priority: BookingPriority;
   notes: string | null;
   status: BookingStatus;
   ambulanceId: string | null;
@@ -32,7 +33,7 @@ export type BookingWithHistory = Booking & { history: StatusChange[] };
 const BOOKING_COLUMNS = `
   id, patient_name AS "patientName", caller_phone AS "callerPhone",
   pickup_address AS "pickupAddress", pickup_lat AS "pickupLat", pickup_lng AS "pickupLng",
-  requested_type AS "requestedType", notes, status, ambulance_id AS "ambulanceId",
+  requested_type AS "requestedType", priority, notes, status, ambulance_id AS "ambulanceId",
   created_at AS "createdAt", updated_at AS "updatedAt"`;
 
 /**
@@ -45,8 +46,8 @@ export async function createBooking(pool: Pool, input: CreateBookingInput): Prom
     await client.query('BEGIN');
     const { rows } = await client.query<Booking>(
       `INSERT INTO bookings
-         (patient_name, caller_phone, pickup_address, pickup_lat, pickup_lng, requested_type, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+         (patient_name, caller_phone, pickup_address, pickup_lat, pickup_lng, requested_type, priority, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING ${BOOKING_COLUMNS}`,
       [
         input.patientName,
@@ -55,6 +56,7 @@ export async function createBooking(pool: Pool, input: CreateBookingInput): Prom
         input.pickupLat,
         input.pickupLng,
         input.requestedType,
+        input.priority,
         input.notes ?? null,
       ],
     );
@@ -73,6 +75,35 @@ export async function createBooking(pool: Pool, input: CreateBookingInput): Prom
   } finally {
     client.release(); // always give the connection back to the pool
   }
+}
+
+export type BookingPage = { items: Booking[]; total: number; limit: number; offset: number };
+
+// One fixed SQL text for every filter combination: user input only ever travels as
+// parameters ($1, $2...), never inside the SQL string. A filter that wasn't given is
+// sent as NULL, and `$1 IS NULL OR ...` makes that condition always true.
+const LIST_FILTER = `
+  WHERE ($1::booking_status[] IS NULL OR status = ANY($1::booking_status[]))
+    AND ($2::booking_priority[] IS NULL OR priority = ANY($2::booking_priority[]))`;
+
+/**
+ * Most urgent first, then longest waiting first. id is the final tie-breaker so the
+ * order is fully stable and LIMIT/OFFSET pages never repeat or skip a row.
+ */
+export async function listBookings(pool: Pool, query: ListBookingsQuery): Promise<BookingPage> {
+  const filters = [query.status ?? null, query.priority ?? null];
+
+  const [page, count] = await Promise.all([
+    pool.query<Booking>(
+      `SELECT ${BOOKING_COLUMNS} FROM bookings ${LIST_FILTER}
+       ORDER BY priority, created_at, id
+       LIMIT $3 OFFSET $4`,
+      [...filters, query.limit, query.offset],
+    ),
+    pool.query<{ total: number }>(`SELECT count(*)::int AS total FROM bookings ${LIST_FILTER}`, filters),
+  ]);
+
+  return { items: page.rows, total: count.rows[0]!.total, limit: query.limit, offset: query.offset };
 }
 
 /** Returns null when no booking has this id; the route turns that into a 404. */

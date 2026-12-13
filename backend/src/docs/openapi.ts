@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { BOOKING_STATUSES } from '../domain/bookingStatus.js';
-import { createBookingSchema } from '../bookings/schemas.js';
+import { BOOKING_PRIORITIES, createBookingSchema } from '../bookings/schemas.js';
 
 // OpenAPI 3.0 description of the API, shown by Swagger UI at /docs.
 // The request body schema is generated from the zod schema the route actually uses,
 // so the docs can't drift from the validation. Responses are written by hand.
 
 const bookingStatus = { type: 'string', enum: [...BOOKING_STATUSES] };
+const bookingPriority = { type: 'string', enum: [...BOOKING_PRIORITIES] };
 const nullableUuid = { type: 'string', format: 'uuid', nullable: true };
 const dateTime = { type: 'string', format: 'date-time' };
 
@@ -36,6 +37,42 @@ export const openApiSpec = {
       },
     },
     '/bookings': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'List bookings',
+        description:
+          'Sorted most urgent first (critical, high, normal), then oldest first. ' +
+          'Filters take a comma-separated list, e.g. `status=pending,assigned`.',
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            schema: { type: 'string', example: 'pending,assigned' },
+            description: `Any of: ${BOOKING_STATUSES.join(', ')}`,
+          },
+          {
+            name: 'priority',
+            in: 'query',
+            schema: { type: 'string', example: 'critical' },
+            description: `Any of: ${BOOKING_PRIORITIES.join(', ')}`,
+          },
+          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
+          { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0, default: 0 } },
+        ],
+        responses: {
+          200: {
+            description: 'One page of bookings (without history)',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/BookingPage' } } },
+          },
+          400: errorResponse('Unknown filter value, bad limit/offset, or unknown query key', {
+            error: {
+              code: 'validation_error',
+              message: 'Request is invalid',
+              details: [{ field: 'limit', message: 'Too big: expected number to be <=100' }],
+            },
+          }),
+        },
+      },
       post: {
         tags: ['Bookings'],
         summary: 'Create a booking',
@@ -52,6 +89,7 @@ export const openApiSpec = {
                 pickupLat: 17.4156,
                 pickupLng: 78.4347,
                 requestedType: 'ALS',
+                priority: 'critical',
                 notes: 'Chest pain, conscious',
               },
             },
@@ -96,6 +134,26 @@ export const openApiSpec = {
         },
       },
     },
+    '/ambulances': {
+      get: {
+        tags: ['Ambulances'],
+        summary: 'List all ambulances with availability',
+        description: '`isAvailable` = on duty and no active booking. Sorted by call sign.',
+        responses: {
+          200: {
+            description: 'The whole fleet',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: { items: { type: 'array', items: { $ref: '#/components/schemas/Ambulance' } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   },
   components: {
     schemas: {
@@ -109,7 +167,7 @@ export const openApiSpec = {
           changedAt: dateTime,
         },
       },
-      BookingWithHistory: {
+      Booking: {
         type: 'object',
         properties: {
           id: { type: 'string', format: 'uuid' },
@@ -119,12 +177,45 @@ export const openApiSpec = {
           pickupLat: { type: 'number' },
           pickupLng: { type: 'number' },
           requestedType: { type: 'string', enum: ['BLS', 'ALS'] },
+          priority: bookingPriority,
           notes: { type: 'string', nullable: true },
           status: bookingStatus,
           ambulanceId: nullableUuid,
           createdAt: dateTime,
           updatedAt: dateTime,
-          history: { type: 'array', items: { $ref: '#/components/schemas/StatusChange' } },
+        },
+      },
+      BookingWithHistory: {
+        allOf: [
+          { $ref: '#/components/schemas/Booking' },
+          {
+            type: 'object',
+            properties: { history: { type: 'array', items: { $ref: '#/components/schemas/StatusChange' } } },
+          },
+        ],
+      },
+      BookingPage: {
+        type: 'object',
+        properties: {
+          items: { type: 'array', items: { $ref: '#/components/schemas/Booking' } },
+          total: { type: 'integer', description: 'Matching bookings across all pages' },
+          limit: { type: 'integer' },
+          offset: { type: 'integer' },
+        },
+      },
+      Ambulance: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          callSign: { type: 'string' },
+          registrationNumber: { type: 'string' },
+          type: { type: 'string', enum: ['BLS', 'ALS'] },
+          isOnDuty: { type: 'boolean' },
+          currentLat: { type: 'number', nullable: true },
+          currentLng: { type: 'number', nullable: true },
+          locationUpdatedAt: { ...dateTime, nullable: true },
+          activeBookingId: nullableUuid,
+          isAvailable: { type: 'boolean' },
         },
       },
       Error: {

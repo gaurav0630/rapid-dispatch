@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from
 import { config } from '../config.js';
 import { runMigrations } from './migrations.js';
 import { BOOKING_STATUSES } from '../domain/bookingStatus.js';
+import { BOOKING_PRIORITIES } from '../bookings/schemas.js';
 
 const client = new pg.Client({ connectionString: config.databaseUrl });
 
@@ -53,6 +54,15 @@ describe('booking_status enum', () => {
       'SELECT unnest(enum_range(NULL::booking_status))::text AS value',
     );
     expect(rows.map((r) => r.value)).toEqual([...BOOKING_STATUSES]);
+  });
+});
+
+describe('booking_priority enum', () => {
+  it('matches BOOKING_PRIORITIES, in order (order drives ORDER BY priority)', async () => {
+    const { rows } = await client.query<{ value: string }>(
+      'SELECT unnest(enum_range(NULL::booking_priority))::text AS value',
+    );
+    expect(rows.map((r) => r.value)).toEqual([...BOOKING_PRIORITIES]);
   });
 });
 

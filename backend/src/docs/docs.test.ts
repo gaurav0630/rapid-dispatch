@@ -24,7 +24,7 @@ describe('API docs', () => {
     const res = await fetch(`${baseUrl}/openapi.json`);
     const spec = await res.json();
     expect(res.status).toBe(200);
-    expect(Object.keys(spec.paths)).toEqual(['/health', '/bookings', '/bookings/{id}']);
+    expect(Object.keys(spec.paths)).toEqual(['/health', '/bookings', '/bookings/{id}', '/ambulances']);
   });
 
   it('serves the Swagger UI page', async () => {

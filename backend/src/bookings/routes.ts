@@ -1,12 +1,17 @@
 import { Router } from 'express';
 import type { Pool } from 'pg';
 import { HttpError } from '../errors.js';
-import { createBooking, findBookingWithHistory } from './repository.js';
-import { bookingIdParamsSchema, createBookingSchema } from './schemas.js';
+import { createBooking, findBookingWithHistory, listBookings } from './repository.js';
+import { bookingIdParamsSchema, createBookingSchema, listBookingsQuerySchema } from './schemas.js';
 
 // parse() throws a ZodError on bad input; the central error handler turns it into a 400.
 export function bookingsRouter(pool: Pool): Router {
   const router = Router();
+
+  router.get('/', async (req, res) => {
+    const query = listBookingsQuerySchema.parse(req.query);
+    res.json(await listBookings(pool, query));
+  });
 
   router.post('/', async (req, res) => {
     const input = createBookingSchema.parse(req.body);

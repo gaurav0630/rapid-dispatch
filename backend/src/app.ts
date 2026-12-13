@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import cors from 'cors';
 import type { Pool } from 'pg';
 import swaggerUi from 'swagger-ui-express';
+import { ambulancesRouter } from './ambulances/routes.js';
 import { bookingsRouter } from './bookings/routes.js';
 import { openApiSpec } from './docs/openapi.js';
 import { errorHandler, notFoundHandler } from './errors.js';
@@ -20,6 +21,7 @@ export function createApp({ pool }: AppDeps): Express {
   });
 
   app.use('/bookings', bookingsRouter(pool));
+  app.use('/ambulances', ambulancesRouter(pool));
 
   // API docs: interactive Swagger UI at /docs, raw OpenAPI spec at /openapi.json.
   app.get('/openapi.json', (_req, res) => {
