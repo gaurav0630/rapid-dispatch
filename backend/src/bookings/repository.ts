@@ -1,4 +1,5 @@
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
+import { type Db, withTransaction } from '../db/transaction.js';
 import type { BookingStatus } from '../domain/bookingStatus.js';
 import type { BookingPriority, CreateBookingInput, ListBookingsQuery } from './schemas.js';
 
@@ -41,9 +42,7 @@ const BOOKING_COLUMNS = `
  * there is never a booking without its "created as pending" entry.
  */
 export async function createBooking(pool: Pool, input: CreateBookingInput): Promise<BookingWithHistory> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
+  return withTransaction(pool, async (client) => {
     const { rows } = await client.query<Booking>(
       `INSERT INTO bookings
          (patient_name, caller_phone, pickup_address, pickup_lat, pickup_lng, requested_type, priority, notes)
@@ -67,14 +66,8 @@ export async function createBooking(pool: Pool, input: CreateBookingInput): Prom
       [booking.id, booking.status],
     );
     const history = await loadHistory(client, booking.id);
-    await client.query('COMMIT');
     return { ...booking, history };
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release(); // always give the connection back to the pool
-  }
+  });
 }
 
 export type BookingPage = { items: Booking[]; total: number; limit: number; offset: number };
@@ -107,14 +100,15 @@ export async function listBookings(pool: Pool, query: ListBookingsQuery): Promis
 }
 
 /** Returns null when no booking has this id; the route turns that into a 404. */
-export async function findBookingWithHistory(pool: Pool, id: string): Promise<BookingWithHistory | null> {
-  const { rows } = await pool.query<Booking>(`SELECT ${BOOKING_COLUMNS} FROM bookings WHERE id = $1`, [id]);
+// Takes a Db so it also works inside a transaction (e.g. to return the result of an assign).
+export async function findBookingWithHistory(db: Db, id: string): Promise<BookingWithHistory | null> {
+  const { rows } = await db.query<Booking>(`SELECT ${BOOKING_COLUMNS} FROM bookings WHERE id = $1`, [id]);
   const booking = rows[0];
   if (!booking) return null;
-  return { ...booking, history: await loadHistory(pool, id) };
+  return { ...booking, history: await loadHistory(db, id) };
 }
 
-async function loadHistory(db: Pool | PoolClient, bookingId: string): Promise<StatusChange[]> {
+async function loadHistory(db: Db, bookingId: string): Promise<StatusChange[]> {
   const { rows } = await db.query<StatusChange>(
     `SELECT from_status AS "fromStatus", to_status AS "toStatus", ambulance_id AS "ambulanceId",
             note, changed_at AS "changedAt"

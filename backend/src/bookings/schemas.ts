@@ -54,6 +54,11 @@ export const listBookingsQuerySchema = z.strictObject({
 
 export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;
 
+// Body is optional: no ambulanceId means "pick the best free ambulance for me".
+export const assignBookingSchema = z.strictObject({
+  ambulanceId: z.uuid('ambulanceId must be a valid UUID').optional(),
+});
+
 export const bookingIdParamsSchema = z.object({
   id: z.uuid('id must be a valid UUID'),
 });

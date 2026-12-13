@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BOOKING_STATUSES } from '../domain/bookingStatus.js';
-import { BOOKING_PRIORITIES, createBookingSchema } from '../bookings/schemas.js';
+import { BOOKING_PRIORITIES, assignBookingSchema, createBookingSchema } from '../bookings/schemas.js';
 
 // OpenAPI 3.0 description of the API, shown by Swagger UI at /docs.
 // The request body schema is generated from the zod schema the route actually uses,
@@ -131,6 +131,46 @@ export const openApiSpec = {
           404: errorResponse('No booking with this id', {
             error: { code: 'booking_not_found', message: 'No booking with id 00000000-0000-4000-8000-000000000000' },
           }),
+        },
+      },
+    },
+    '/bookings/{id}/assign': {
+      post: {
+        tags: ['Bookings'],
+        summary: 'Assign an ambulance to a pending booking',
+        description:
+          'Send `{}` (or no body) to auto-assign: a free ALS for critical or ALS-requested bookings, ' +
+          'otherwise the nearest free unit. Send `{ "ambulanceId": "..." }` to choose one yourself. ' +
+          'Safe under concurrency: two requests can never get the same ambulance.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: z.toJSONSchema(assignBookingSchema, { io: 'input', target: 'openapi-3.0' }),
+              example: {},
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Booking now assigned; history includes the new entry and why',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/BookingWithHistory' } } },
+          },
+          400: errorResponse('Bad id or body', {
+            error: {
+              code: 'validation_error',
+              message: 'Request is invalid',
+              details: [{ field: 'ambulanceId', message: 'ambulanceId must be a valid UUID' }],
+            },
+          }),
+          404: errorResponse('Booking or ambulance not found', {
+            error: { code: 'ambulance_not_found', message: 'No ambulance with id 00000000-0000-4000-8000-000000000000' },
+          }),
+          409: errorResponse(
+            'invalid_transition (not pending), ambulance_unavailable (off duty or busy), or no_ambulance_available',
+            { error: { code: 'ambulance_unavailable', message: 'HYD-ALS-01 is already on another booking' } },
+          ),
         },
       },
     },

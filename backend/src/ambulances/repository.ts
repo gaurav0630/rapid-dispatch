@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Db } from '../db/transaction.js';
 
 export type Ambulance = {
   id: string;
@@ -19,8 +19,8 @@ export type Ambulance = {
  * duplicate rows because the partial unique index allows at most one active booking
  * per ambulance.
  */
-export async function listAmbulances(pool: Pool): Promise<Ambulance[]> {
-  const { rows } = await pool.query<Ambulance>(
+export async function listAmbulances(db: Db): Promise<Ambulance[]> {
+  const { rows } = await db.query<Ambulance>(
     `SELECT a.id, a.call_sign AS "callSign", a.registration_number AS "registrationNumber",
             a.type, a.is_on_duty AS "isOnDuty",
             a.current_lat AS "currentLat", a.current_lng AS "currentLng",
