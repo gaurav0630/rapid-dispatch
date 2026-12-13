@@ -59,6 +59,22 @@ export const assignBookingSchema = z.strictObject({
   ambulanceId: z.uuid('ambulanceId must be a valid UUID').optional(),
 });
 
+// 'pending' and 'assigned' can't be set here: assigning needs an ambulance chosen
+// under a lock, which is what POST /bookings/:id/assign does.
+export const updateStatusSchema = z
+  .strictObject({
+    status: z.enum(['en_route', 'arrived', 'completed', 'cancelled'], {
+      error: 'status must be en_route, arrived, completed or cancelled (use POST /bookings/:id/assign to assign)',
+    }),
+    note: z.string().trim().max(500, 'note must be at most 500 characters').optional(),
+  })
+  .refine((body) => body.status !== 'cancelled' || (body.note ?? '') !== '', {
+    path: ['note'],
+    message: 'note (the cancellation reason) is required when cancelling',
+  });
+
+export type UpdateStatusInput = z.infer<typeof updateStatusSchema>;
+
 export const bookingIdParamsSchema = z.object({
   id: z.uuid('id must be a valid UUID'),
 });

@@ -2,8 +2,15 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { HttpError } from '../errors.js';
 import { assignBooking } from './assign.js';
+import { updateBookingStatus } from './updateStatus.js';
 import { createBooking, findBookingWithHistory, listBookings } from './repository.js';
-import { assignBookingSchema, bookingIdParamsSchema, createBookingSchema, listBookingsQuerySchema } from './schemas.js';
+import {
+  assignBookingSchema,
+  bookingIdParamsSchema,
+  createBookingSchema,
+  listBookingsQuerySchema,
+  updateStatusSchema,
+} from './schemas.js';
 
 // parse() throws a ZodError on bad input; the central error handler turns it into a 400.
 export function bookingsRouter(pool: Pool): Router {
@@ -32,6 +39,12 @@ export function bookingsRouter(pool: Pool): Router {
     // Express leaves req.body undefined when no body is sent; treat that as {}.
     const { ambulanceId } = assignBookingSchema.parse(req.body ?? {});
     res.json(await assignBooking(pool, id, ambulanceId));
+  });
+
+  router.patch('/:id/status', async (req, res) => {
+    const { id } = bookingIdParamsSchema.parse(req.params);
+    const input = updateStatusSchema.parse(req.body);
+    res.json(await updateBookingStatus(pool, id, input));
   });
 
   return router;

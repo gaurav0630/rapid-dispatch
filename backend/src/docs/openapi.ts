@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { BOOKING_STATUSES } from '../domain/bookingStatus.js';
-import { BOOKING_PRIORITIES, assignBookingSchema, createBookingSchema } from '../bookings/schemas.js';
+import {
+  BOOKING_PRIORITIES,
+  assignBookingSchema,
+  createBookingSchema,
+  updateStatusSchema,
+} from '../bookings/schemas.js';
 
 // OpenAPI 3.0 description of the API, shown by Swagger UI at /docs.
 // The request body schema is generated from the zod schema the route actually uses,
@@ -171,6 +176,49 @@ export const openApiSpec = {
             'invalid_transition (not pending), ambulance_unavailable (off duty or busy), or no_ambulance_available',
             { error: { code: 'ambulance_unavailable', message: 'HYD-ALS-01 is already on another booking' } },
           ),
+        },
+      },
+    },
+    '/bookings/{id}/status': {
+      patch: {
+        tags: ['Bookings'],
+        summary: 'Move a booking along its lifecycle',
+        description:
+          'Allowed moves: assigned to en_route, en_route to arrived, arrived to completed; cancelled from ' +
+          'pending, assigned or en_route (a `note` with the reason is required). Completing or cancelling ' +
+          'frees the ambulance in the same transaction. To assign, use POST /bookings/{id}/assign.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: z.toJSONSchema(updateStatusSchema, { io: 'input', target: 'openapi-3.0' }),
+              examples: {
+                enRoute: { value: { status: 'en_route' } },
+                complete: { value: { status: 'completed', note: 'Handed over at Osmania General' } },
+                cancel: { value: { status: 'cancelled', note: 'Patient taken by family' } },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Status changed; history includes the new entry',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/BookingWithHistory' } } },
+          },
+          400: errorResponse('Bad status value, or cancelling without a note', {
+            error: {
+              code: 'validation_error',
+              message: 'Request is invalid',
+              details: [{ field: 'note', message: 'note (the cancellation reason) is required when cancelling' }],
+            },
+          }),
+          404: errorResponse('No booking with this id', {
+            error: { code: 'booking_not_found', message: 'No booking with id 00000000-0000-4000-8000-000000000000' },
+          }),
+          409: errorResponse('Move not allowed from the current status', {
+            error: { code: 'invalid_transition', message: 'Cannot move booking from pending to en_route' },
+          }),
         },
       },
     },
