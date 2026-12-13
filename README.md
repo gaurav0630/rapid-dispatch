@@ -16,7 +16,7 @@ docker-compose.yml
 
 ```bash
 docker compose up -d db          # start Postgres
-cd backend && npm install && npm run migrate && npm run dev   # API on http://localhost:4000/health
+cd backend && npm install && npm run migrate && npm run seed && npm run dev   # API on http://localhost:4000/health
 cd frontend && npm install && npm run dev  # UI on http://localhost:3000
 ```
 
