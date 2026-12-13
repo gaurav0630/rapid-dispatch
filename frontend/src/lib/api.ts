@@ -23,13 +23,43 @@ export type Booking = {
   updatedAt: string;
 };
 
+export type StatusChange = {
+  fromStatus: BookingStatus | null; // null for the first entry (booking created)
+  toStatus: BookingStatus;
+  ambulanceId: string | null;
+  note: string | null;
+  changedAt: string;
+};
+
+export type BookingWithHistory = Booking & { history: StatusChange[] };
+
 export type Ambulance = {
   id: string;
   callSign: string;
+  registrationNumber: string;
   type: AmbulanceType;
   isOnDuty: boolean;
   isAvailable: boolean;
   activeBookingId: string | null;
+  currentLat: number | null;
+  currentLng: number | null;
+  locationUpdatedAt: string | null;
+};
+
+export type DailySummary = {
+  date: string; // YYYY-MM-DD in Hyderabad
+  timezone: string;
+  from: string;
+  to: string; // end of the day, or now if the day is not over
+  totals: { bookings: number; active: number; completed: number; cancelled: number };
+  byStatus: Record<BookingStatus, number>;
+  pickup: {
+    trips: number;
+    avgSeconds: number | null;
+    byPriority: { priority: Priority; trips: number; avgSeconds: number | null }[];
+  };
+  critical: { assigned: number; withAls: number };
+  perHour: number[]; // one entry per local hour that has started
 };
 
 export type NewBooking = {
@@ -96,6 +126,24 @@ export function listActiveBookings(signal?: AbortSignal) {
     `/bookings?status=${ACTIVE_STATUSES.join(',')}&limit=100`,
     { signal },
   );
+}
+
+export type BookingQuery = { status?: BookingStatus[]; priority?: Priority[]; limit: number; offset: number };
+
+export function listBookings(q: BookingQuery, signal?: AbortSignal) {
+  const params = new URLSearchParams({ limit: String(q.limit), offset: String(q.offset) });
+  if (q.status?.length) params.set('status', q.status.join(','));
+  if (q.priority?.length) params.set('priority', q.priority.join(','));
+  return request<{ items: Booking[]; total: number; limit: number; offset: number }>(`/bookings?${params}`, { signal });
+}
+
+export function getBooking(id: string, signal?: AbortSignal) {
+  return request<BookingWithHistory>(`/bookings/${id}`, { signal });
+}
+
+/** No date = today in Hyderabad. */
+export function getDailySummary(date: string | null, signal?: AbortSignal) {
+  return request<DailySummary>(`/summary/daily${date ? `?date=${date}` : ''}`, { signal });
 }
 
 export function listAmbulances(signal?: AbortSignal) {

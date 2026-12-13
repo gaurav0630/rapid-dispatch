@@ -5,6 +5,7 @@ import swaggerUi from 'swagger-ui-express';
 import { ambulancesRouter } from './ambulances/routes.js';
 import { bookingsRouter } from './bookings/routes.js';
 import { openApiSpec } from './docs/openapi.js';
+import { summaryRouter } from './summary/routes.js';
 import type { Queue } from './queue/queue.js';
 import { errorHandler, notFoundHandler } from './errors.js';
 
@@ -23,6 +24,7 @@ export function createApp({ pool, queue }: AppDeps): Express {
 
   app.use('/bookings', bookingsRouter(pool, queue));
   app.use('/ambulances', ambulancesRouter(pool));
+  app.use('/summary', summaryRouter(pool));
 
   // API docs: interactive Swagger UI at /docs, raw OpenAPI spec at /openapi.json.
   app.get('/openapi.json', (_req, res) => {

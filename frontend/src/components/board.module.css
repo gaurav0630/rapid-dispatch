@@ -1,191 +1,170 @@
+/* Dispatcher board. Shared pieces (panel, chip, btn, field, alert) come from globals.css. */
+
+.live {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #16a34a;
+  margin-right: 2px;
+  box-shadow: 0 0 0 3px #dcfce7;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dark {
+  background: var(--text);
+  border-color: var(--text);
+  color: #fff;
+}
+.dark span:not(:nth-child(2)) {
+  color: #c9ced6;
+}
+
 .layout {
   display: grid;
-  grid-template-columns: 300px 1fr;
-  gap: 24px;
-  padding: 24px;
+  grid-template-columns: 320px 1fr;
+  gap: 20px;
   align-items: start;
 }
 
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-.muted {
-  opacity: 0.65;
-  font-size: 0.85rem;
-}
-
-/* ---------- form ---------- */
+/* ---------- New booking form ---------- */
 .form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid rgba(127, 127, 127, 0.3);
-  border-radius: 8px;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.85rem;
-  flex: 1;
-}
-
-.row {
-  display: flex;
-  gap: 8px;
-}
-
-.form input,
-.form select,
-.form textarea {
-  padding: 6px 8px;
-  font: inherit;
-  border: 1px solid rgba(127, 127, 127, 0.5);
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  width: 100%;
-}
-
-.fieldError {
-  color: #d93025;
-}
-
-.layout button {
-  padding: 6px 12px;
-  font: inherit;
-  border: 1px solid rgba(127, 127, 127, 0.5);
-  border-radius: 4px;
-  background: #1a73e8;
-  color: white;
-  cursor: pointer;
-}
-
-.layout button:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-/* ---------- board ---------- */
-.boardArea {
-  display: flex;
-  flex-direction: column;
+  position: sticky;
+  top: 16px;
   gap: 12px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* ---------- Columns ---------- */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  gap: 14px;
+  align-items: start;
   min-width: 0;
 }
 
-.boardHeader {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-}
-
-.columns {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(200px, 1fr));
-  gap: 12px;
-}
-
 .column {
+  background: #eceef2;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 160px;
+}
+
+.columnHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  padding: 2px 4px;
+}
+
+.count {
+  margin-left: auto;
+  background: var(--surface);
+}
+
+.empty {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  padding: 18px 0;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+}
+
+/* ---------- Card ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px;
-  border-radius: 8px;
-  background: rgba(127, 127, 127, 0.08);
+  font-size: 13px;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
 }
-
-.column h2,
-.form h2 {
-  font-size: 1rem;
-}
-
-/* ---------- card ---------- */
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px;
-  border-radius: 6px;
-  border: 1px solid rgba(127, 127, 127, 0.3);
-  border-left-width: 5px;
-  background: var(--background);
-  font-size: 0.9rem;
-}
-
 .critical {
-  border-left-color: #d93025;
+  border-left-color: var(--brand);
 }
 .high {
-  border-left-color: #f29900;
+  border-left-color: #d97706;
 }
 .normal {
-  border-left-color: #9aa0a6;
+  border-left-color: #9ca3af;
 }
 
 .cardHeader {
   display: flex;
-  gap: 6px;
   align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
-.cardHeader .muted {
+.wait {
   margin-left: auto;
-}
-
-.badge {
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: bold;
-  text-transform: uppercase;
-  border: 1px solid rgba(127, 127, 127, 0.5);
-}
-
-.badge_critical {
-  background: #d93025;
-  color: white;
-  border-color: #d93025;
-}
-.badge_high {
-  background: #f29900;
-  color: black;
-  border-color: #f29900;
+  color: var(--muted);
 }
 
 .patient {
-  font-weight: bold;
+  font-weight: 600;
+  font-size: 14px;
 }
 
 .notes {
-  font-style: italic;
+  background: #f8f9fb;
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: var(--subtle-text);
 }
 
 .ambulance {
-  font-weight: bold;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
 }
 
 .actions {
   display: flex;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.actions :global(.btn) {
+  flex: 1;
 }
 
-/* ---------- errors ---------- */
-.error {
-  padding: 8px 10px;
-  border-radius: 4px;
-  border: 1px solid #d93025;
-  background: rgba(217, 48, 37, 0.1);
-  color: #d93025;
-  font-size: 0.85rem;
+@media (max-width: 1200px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .form {
+    position: static;
+  }
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-
-.error ul {
-  margin: 4px 0 0 16px;
+@media (max-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
 }

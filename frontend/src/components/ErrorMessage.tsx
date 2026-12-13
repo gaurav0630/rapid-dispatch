@@ -1,10 +1,9 @@
 import type { ApiError } from '@/lib/api';
-import styles from './board.module.css';
 
 /** Shows an API error: the message, plus one line per invalid field when the API sends them. */
 export function ErrorMessage({ error }: { error: ApiError }) {
   return (
-    <div role="alert" className={styles.error}>
+    <div role="alert" className="alert">
       <strong>{error.message}</strong>
       {error.details.length > 0 && (
         <ul>

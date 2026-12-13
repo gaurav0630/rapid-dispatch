@@ -1,8 +1,10 @@
 'use client';
 
 import { type FormEvent, type ReactNode, useState } from 'react';
-import { type ApiError, type NewBooking, createBooking, toApiError } from '@/lib/api';
+import { type AmbulanceType, type ApiError, type NewBooking, type Priority, createBooking, toApiError } from '@/lib/api';
 import { ErrorMessage } from './ErrorMessage';
+import { Select } from './Select';
+import { AMBULANCE_TYPE_OPTIONS, PRIORITY_OPTIONS } from './selectOptions';
 import styles from './board.module.css';
 
 // Picking an area fills the coordinates, so nobody has to type latitude and longitude.
@@ -17,6 +19,8 @@ const AREAS = [
   { name: 'Secunderabad', lat: 17.4399, lng: 78.4983 },
 ];
 
+const AREA_OPTIONS = AREAS.map((a) => ({ value: a.name, label: a.name }));
+
 const EMPTY = {
   patientName: '',
   callerPhone: '',
@@ -24,8 +28,8 @@ const EMPTY = {
   area: AREAS[0]!.name,
   pickupLat: String(AREAS[0]!.lat),
   pickupLng: String(AREAS[0]!.lng),
-  priority: 'normal',
-  requestedType: 'BLS',
+  priority: 'normal' as Priority,
+  requestedType: 'BLS' as AmbulanceType,
   notes: '',
 };
 
@@ -58,8 +62,8 @@ export function CreateBookingForm({ onCreated }: { onCreated: () => Promise<void
         pickupAddress: form.pickupAddress,
         pickupLat: Number(form.pickupLat),
         pickupLng: Number(form.pickupLng),
-        priority: form.priority as NewBooking['priority'],
-        requestedType: form.requestedType as NewBooking['requestedType'],
+        priority: form.priority,
+        requestedType: form.requestedType,
         ...(form.notes.trim() && { notes: form.notes }),
       };
       await createBooking(input);
@@ -73,7 +77,7 @@ export function CreateBookingForm({ onCreated }: { onCreated: () => Promise<void
   }
 
   return (
-    <form className={styles.form} onSubmit={submit}>
+    <form className={`panel ${styles.form}`} onSubmit={submit}>
       <h2>New booking</h2>
 
       <Field label="Patient name" error={fieldError('patientName')}>
@@ -86,11 +90,7 @@ export function CreateBookingForm({ onCreated }: { onCreated: () => Promise<void
         <input value={form.pickupAddress} onChange={set('pickupAddress')} />
       </Field>
       <Field label="Area (fills coordinates)">
-        <select value={form.area} onChange={(e) => pickArea(e.target.value)}>
-          {AREAS.map((a) => (
-            <option key={a.name}>{a.name}</option>
-          ))}
-        </select>
+        <Select value={form.area} onChange={pickArea} options={AREA_OPTIONS} />
       </Field>
       <div className={styles.row}>
         <Field label="Latitude" error={fieldError('pickupLat')}>
@@ -102,24 +102,25 @@ export function CreateBookingForm({ onCreated }: { onCreated: () => Promise<void
       </div>
       <div className={styles.row}>
         <Field label="Priority">
-          <select value={form.priority} onChange={set('priority')}>
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="normal">Normal</option>
-          </select>
+          <Select
+            value={form.priority}
+            onChange={(priority) => setForm((f) => ({ ...f, priority }))}
+            options={PRIORITY_OPTIONS}
+          />
         </Field>
         <Field label="Type">
-          <select value={form.requestedType} onChange={set('requestedType')}>
-            <option value="BLS">BLS</option>
-            <option value="ALS">ALS</option>
-          </select>
+          <Select
+            value={form.requestedType}
+            onChange={(requestedType) => setForm((f) => ({ ...f, requestedType }))}
+            options={AMBULANCE_TYPE_OPTIONS}
+          />
         </Field>
       </div>
       <Field label="Notes" error={fieldError('notes')}>
         <textarea value={form.notes} onChange={set('notes')} rows={2} />
       </Field>
 
-      <button type="submit" disabled={busy}>
+      <button type="submit" className="btn btn-primary" disabled={busy}>
         {busy ? 'Creating…' : 'Create booking'}
       </button>
       {error && <ErrorMessage error={error} />}
@@ -129,10 +130,10 @@ export function CreateBookingForm({ onCreated }: { onCreated: () => Promise<void
 
 function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
   return (
-    <label className={styles.field}>
+    <label className="field">
       <span>{label}</span>
       {children}
-      {error && <span className={styles.fieldError}>{error}</span>}
+      {error && <span className="field-error">{error}</span>}
     </label>
   );
 }

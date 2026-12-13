@@ -1,14 +1,5 @@
 import type { ActiveStatus, Booking, BookingStatus } from './api';
 
-export const STATUS_LABEL: Record<BookingStatus, string> = {
-  pending: 'Pending',
-  assigned: 'Assigned',
-  en_route: 'En route',
-  arrived: 'Arrived',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-};
-
 // The forward step the card's button offers. The server's state machine has the final say:
 // if this ever disagrees, the API answers 409 and the card shows that error.
 export const NEXT_STATUS: Partial<Record<BookingStatus, BookingStatus>> = {

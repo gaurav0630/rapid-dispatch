@@ -242,6 +242,84 @@ export const openApiSpec = {
         },
       },
     },
+    '/summary/daily': {
+      get: {
+        tags: ['Summary'],
+        summary: 'Daily figures for the summary screen',
+        description:
+          'Counts bookings created on one local day in Hyderabad (Asia/Kolkata). Time to pickup is booking created → arrived. `perHour` covers only hours that have started.',
+        parameters: [
+          {
+            name: 'date',
+            in: 'query',
+            required: false,
+            description: 'YYYY-MM-DD. Defaults to today in Hyderabad.',
+            schema: { type: 'string', format: 'date' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'The day in numbers',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    date: { type: 'string', format: 'date' },
+                    timezone: { type: 'string', example: 'Asia/Kolkata' },
+                    from: dateTime,
+                    to: { ...dateTime, description: 'End of the day, or now if the day is not over' },
+                    totals: {
+                      type: 'object',
+                      properties: {
+                        bookings: { type: 'integer' },
+                        active: { type: 'integer' },
+                        completed: { type: 'integer' },
+                        cancelled: { type: 'integer' },
+                      },
+                    },
+                    byStatus: {
+                      type: 'object',
+                      properties: Object.fromEntries(BOOKING_STATUSES.map((s) => [s, { type: 'integer' }])),
+                    },
+                    pickup: {
+                      type: 'object',
+                      properties: {
+                        trips: { type: 'integer' },
+                        avgSeconds: { type: 'integer', nullable: true },
+                        byPriority: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              priority: bookingPriority,
+                              trips: { type: 'integer' },
+                              avgSeconds: { type: 'integer', nullable: true },
+                            },
+                          },
+                        },
+                      },
+                    },
+                    critical: {
+                      type: 'object',
+                      properties: { assigned: { type: 'integer' }, withAls: { type: 'integer' } },
+                    },
+                    perHour: { type: 'array', items: { type: 'integer' } },
+                  },
+                },
+              },
+            },
+          },
+          400: errorResponse('Bad date', {
+            error: {
+              code: 'validation_error',
+              message: 'Request is invalid',
+              details: [{ field: 'date', message: 'date must be a real date in YYYY-MM-DD format' }],
+            },
+          }),
+        },
+      },
+    },
   },
   components: {
     schemas: {

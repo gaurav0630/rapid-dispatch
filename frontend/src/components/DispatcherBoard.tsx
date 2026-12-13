@@ -1,98 +1,103 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { ACTIVE_STATUSES, type Ambulance, type Booking, listActiveBookings, listAmbulances } from '@/lib/api';
-import { STATUS_LABEL, groupByStatus } from '@/lib/board';
+import { ACTIVE_STATUSES, listActiveBookings, listAmbulances } from '@/lib/api';
+import { groupByStatus } from '@/lib/board';
+import { STATUS_COLOR, STATUS_LABEL, formatTime } from '@/lib/labels';
+import { usePolling } from '@/lib/usePolling';
 import { BookingCard } from './BookingCard';
 import { CreateBookingForm } from './CreateBookingForm';
 import styles from './board.module.css';
 
 const POLL_MS = 3000;
 
+async function loadBoard(signal: AbortSignal) {
+  const [bookings, ambulances] = await Promise.all([listActiveBookings(signal), listAmbulances(signal)]);
+  return { bookings: bookings.items, ambulances: ambulances.items };
+}
+
 export function DispatcherBoard() {
-  const [bookings, setBookings] = useState<Booking[] | null>(null); // null = first load not done
-  const [ambulances, setAmbulances] = useState<Ambulance[]>([]);
-  const [pollError, setPollError] = useState<string | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const { data, error, lastUpdated, refresh } = usePolling(loadBoard, POLL_MS);
 
-  const refresh = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const [b, a] = await Promise.all([listActiveBookings(signal), listAmbulances(signal)]);
-      setBookings(b.items);
-      setAmbulances(a.items);
-      setPollError(null);
-      setLastUpdated(Date.now()); // read the clock here, after data arrives, never during render
-    } catch (err) {
-      if (signal?.aborted) return; // page closed: not an error
-      // Keep showing the last good data, with a banner, rather than blanking the board.
-      setPollError(err instanceof Error ? err.message : String(err));
-    }
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // A setTimeout chain, not setInterval: the next poll starts 3 s after the previous one
-    // FINISHES, so a slow API never gets overlapping requests piling up.
-    const tick = async () => {
-      await refresh(controller.signal);
-      if (!controller.signal.aborted) timer = setTimeout(tick, POLL_MS);
-    };
-    tick();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [refresh]);
-
+  const bookings = data?.bookings ?? [];
+  const ambulances = data?.ambulances ?? [];
   const callSigns = new Map(ambulances.map((a) => [a.id, a.callSign]));
   const freeCount = ambulances.filter((a) => a.isAvailable).length;
-  const refreshNow = () => refresh();
+  const waiting = bookings.filter((b) => b.status === 'pending');
+  const criticalWaiting = waiting.filter((b) => b.priority === 'critical').length;
 
   return (
-    <div className={styles.layout}>
-      <CreateBookingForm onCreated={refreshNow} />
-
-      <section className={styles.boardArea}>
-        <header className={styles.boardHeader}>
+    <main className="page page-wide">
+      <div className="page-head">
+        <div>
           <h1>Dispatcher board</h1>
-          <span className={styles.muted}>
-            {freeCount} of {ambulances.length} ambulances free
-            {lastUpdated !== null && ` · updated ${new Date(lastUpdated).toLocaleTimeString()}`}
+          <p>
+            <span className={styles.live} aria-hidden="true" /> Live
+            {lastUpdated !== null && ` · updated ${formatTime(lastUpdated)}`} · refreshes every {POLL_MS / 1000} s
+          </p>
+        </div>
+      </div>
+
+      <section className={styles.kpis}>
+        <div className="panel" style={{ gap: 2 }}>
+          <span className="stat-label">Waiting for an ambulance</span>
+          <span className="stat-value">{data ? waiting.length : '–'}</span>
+          <span className="stat-note">{criticalWaiting} critical</span>
+        </div>
+        <div className="panel" style={{ gap: 2 }}>
+          <span className="stat-label">Active trips</span>
+          <span className="stat-value">{data ? bookings.length - waiting.length : '–'}</span>
+          <span className="stat-note">Assigned, en route or at pickup</span>
+        </div>
+        <div className="panel" style={{ gap: 2 }}>
+          <span className="stat-label">Ambulances free</span>
+          <span className="stat-value" style={{ color: 'var(--success)' }}>
+            {data ? freeCount : '–'}
           </span>
-        </header>
+          <span className="stat-note">of {ambulances.length} in the fleet</span>
+        </div>
+        <div className={`panel ${styles.dark}`} style={{ gap: 2 }}>
+          <span className="stat-label">Critical waiting</span>
+          <span className="stat-value">{data ? criticalWaiting : '–'}</span>
+          <span className="stat-note">Shown first in every column</span>
+        </div>
+      </section>
 
-        {pollError && (
-          <div role="alert" className={styles.error}>
-            <strong>Live updates paused: {pollError}</strong> Retrying every {POLL_MS / 1000} s
-            {bookings && ', showing the last data received'}.
-          </div>
-        )}
+      {error && (
+        <div role="alert" className="alert">
+          <strong>Live updates paused: {error}</strong> Retrying every {POLL_MS / 1000} s
+          {data && ', showing the last data received'}.
+        </div>
+      )}
 
-        {bookings === null ? (
-          !pollError && <p className={styles.muted}>Loading…</p>
+      <div className={styles.layout}>
+        <CreateBookingForm onCreated={refresh} />
+
+        {data === null ? (
+          !error && <p className="muted">Loading…</p>
         ) : (
           <div className={styles.columns}>
             {groupByStatus(bookings, ACTIVE_STATUSES).map((column) => (
-              <div key={column.status} className={styles.column}>
-                <h2>
-                  {STATUS_LABEL[column.status]} <span className={styles.muted}>({column.bookings.length})</span>
+              <section key={column.status} className={styles.column} aria-label={STATUS_LABEL[column.status]}>
+                <h2 className={styles.columnHead}>
+                  <span className="dot" style={{ background: STATUS_COLOR[column.status] }} />
+                  {STATUS_LABEL[column.status]}
+                  <span className={`chip ${styles.count}`}>{column.bookings.length}</span>
                 </h2>
-                {column.bookings.length === 0 && <p className={styles.muted}>None</p>}
+                {column.bookings.length === 0 && <p className={styles.empty}>No bookings</p>}
                 {column.bookings.map((booking) => (
                   <BookingCard
                     key={booking.id}
                     booking={booking}
                     ambulanceCallSign={booking.ambulanceId ? (callSigns.get(booking.ambulanceId) ?? null) : null}
                     now={lastUpdated}
-                    onChanged={refreshNow}
+                    onChanged={refresh}
                   />
                 ))}
-              </div>
+              </section>
             ))}
           </div>
         )}
-      </section>
-    </div>
+      </div>
+    </main>
   );
 }

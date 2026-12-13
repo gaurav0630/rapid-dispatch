@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { type ApiError, type Booking, assignBooking, toApiError, updateStatus } from '@/lib/api';
-import { NEXT_STATUS, STATUS_LABEL, minutesSince } from '@/lib/board';
+import { NEXT_STATUS, minutesSince } from '@/lib/board';
+import { STATUS_LABEL } from '@/lib/labels';
+import { PriorityChip, TypeChip } from './Chips';
 import { ErrorMessage } from './ErrorMessage';
 import styles from './board.module.css';
 
@@ -37,29 +39,41 @@ export function BookingCard({ booking, ambulanceCallSign, now, onChanged }: Prop
   return (
     <article className={`${styles.card} ${styles[booking.priority]}`}>
       <header className={styles.cardHeader}>
-        <span className={`${styles.badge} ${styles[`badge_${booking.priority}`]}`}>{booking.priority}</span>
-        {booking.requestedType === 'ALS' && <span className={styles.badge}>ALS</span>}
-        {now !== null && <span className={styles.muted}>{minutesSince(booking.createdAt, now)} min</span>}
+        <PriorityChip priority={booking.priority} />
+        {booking.requestedType === 'ALS' && <TypeChip type="ALS" />}
+        {now !== null && (
+          <span className={`mono ${styles.wait}`} title="Minutes since the booking was made">
+            {minutesSince(booking.createdAt, now)} min
+          </span>
+        )}
       </header>
 
-      <p className={styles.patient}>{booking.patientName}</p>
-      <p>{booking.pickupAddress}</p>
-      <p className={styles.muted}>{booking.callerPhone}</p>
-      {booking.notes && <p className={styles.notes}>{booking.notes}</p>}
-      {ambulanceCallSign && <p className={styles.ambulance}>🚑 {ambulanceCallSign}</p>}
-
-      <div className={styles.actions}>
-        {booking.status === 'pending' && (
-          <button disabled={busy} onClick={() => run(() => assignBooking(booking.id))}>
-            {busy ? 'Assigning…' : 'Assign nearest'}
-          </button>
-        )}
-        {next && (
-          <button disabled={busy} onClick={() => run(() => updateStatus(booking.id, next))}>
-            {busy ? 'Saving…' : `Mark ${STATUS_LABEL[next].toLowerCase()}`}
-          </button>
-        )}
+      <div>
+        <p className={styles.patient}>{booking.patientName}</p>
+        <p>{booking.pickupAddress}</p>
+        <p className="mono muted">{booking.callerPhone}</p>
       </div>
+      {booking.notes && <p className={styles.notes}>{booking.notes}</p>}
+      {ambulanceCallSign && (
+        <p className={styles.ambulance}>
+          <span className="muted">Ambulance</span> <span className="mono">{ambulanceCallSign}</span>
+        </p>
+      )}
+
+      {(booking.status === 'pending' || next) && (
+        <div className={styles.actions}>
+          {booking.status === 'pending' && (
+            <button className="btn btn-primary" disabled={busy} onClick={() => run(() => assignBooking(booking.id))}>
+              {busy ? 'Assigning…' : 'Assign nearest'}
+            </button>
+          )}
+          {next && (
+            <button className="btn btn-dark" disabled={busy} onClick={() => run(() => updateStatus(booking.id, next))}>
+              {busy ? 'Saving…' : `Mark ${STATUS_LABEL[next].toLowerCase()}`}
+            </button>
+          )}
+        </div>
+      )}
 
       {error && <ErrorMessage error={error} />}
     </article>
