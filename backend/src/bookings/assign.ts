@@ -2,7 +2,8 @@ import type { Pool, PoolClient } from 'pg';
 import { listAmbulances } from '../ambulances/repository.js';
 import { withTransaction } from '../db/transaction.js';
 import { type BookingStatus, transition } from '../domain/bookingStatus.js';
-import { pickAmbulance } from '../domain/dispatch.js';
+import { haversineKm, pickAmbulance } from '../domain/dispatch.js';
+import { estimateEta } from '../domain/eta.js';
 import { HttpError } from '../errors.js';
 import type { Queue } from '../queue/queue.js';
 import { publishAfterCommit } from './events.js';
@@ -33,7 +34,8 @@ type LockedBooking = {
   requestedType: 'BLS' | 'ALS';
 };
 
-type Choice = { ambulanceId: string; callSign: string; note: string };
+// distanceKm is null only when a manually chosen ambulance has no known location.
+type Choice = { ambulanceId: string; callSign: string; distanceKm: number | null; reason: string };
 
 export async function assignBooking(
   pool: Pool,
@@ -50,6 +52,7 @@ export async function assignBooking(
     patientName: booking.patientName,
     pickupAddress: booking.pickupAddress,
     ambulanceCallSign: callSign,
+    etaMinutes: booking.etaMinutes,
     occurredAt: new Date().toISOString(),
   });
   return booking;
@@ -78,18 +81,29 @@ async function assignInTransaction(
 
       // 2. Lock the ambulance(s), then choose.
       const choice = ambulanceId
-        ? await lockRequestedAmbulance(client, ambulanceId)
+        ? await lockRequestedAmbulance(client, ambulanceId, booking)
         : await lockAndPickNearest(client, booking);
 
-      // 3. Write the assignment and its history row.
-      await client.query(`UPDATE bookings SET status = 'assigned', ambulance_id = $2 WHERE id = $1`, [
-        bookingId,
-        choice.ambulanceId,
-      ]);
+      // 3. Estimate the ETA from the distance (none if the ambulance's location is unknown).
+      const eta = choice.distanceKm === null ? null : estimateEta(choice.distanceKm);
+      const note =
+        `${choice.reason}` +
+        (eta ? ` (${choice.distanceKm!.toFixed(1)} km, ETA ${eta.minutes} min)` : ' (location unknown, no ETA)');
+
+      // 4. Write the assignment, its ETA and the history row. now() is the transaction's
+      // start time, so eta_at and the history row's changed_at agree exactly.
+      await client.query(
+        `UPDATE bookings
+         SET status = 'assigned', ambulance_id = $2,
+             pickup_distance_km = $3, eta_minutes = $4,
+             eta_at = CASE WHEN $4::int IS NULL THEN NULL ELSE now() + make_interval(mins => $4::int) END
+         WHERE id = $1`,
+        [bookingId, choice.ambulanceId, choice.distanceKm, eta?.minutes ?? null],
+      );
       await client.query(
         `INSERT INTO booking_status_history (booking_id, from_status, to_status, ambulance_id, note)
          VALUES ($1, $2, 'assigned', $3, $4)`,
-        [bookingId, booking.status, choice.ambulanceId, choice.note],
+        [bookingId, booking.status, choice.ambulanceId, note],
       );
 
       return { booking: (await findBookingWithHistory(client, bookingId))!, callSign: choice.callSign };
@@ -103,9 +117,16 @@ async function assignInTransaction(
 }
 
 /** Dispatcher chose a specific ambulance: lock it, then check it is on duty and free. */
-async function lockRequestedAmbulance(client: PoolClient, ambulanceId: string): Promise<Choice> {
-  const { rows } = await client.query<{ callSign: string; isOnDuty: boolean }>(
-    `SELECT call_sign AS "callSign", is_on_duty AS "isOnDuty" FROM ambulances WHERE id = $1 FOR UPDATE`,
+async function lockRequestedAmbulance(client: PoolClient, ambulanceId: string, booking: LockedBooking): Promise<Choice> {
+  const { rows } = await client.query<{
+    callSign: string;
+    isOnDuty: boolean;
+    currentLat: number | null;
+    currentLng: number | null;
+  }>(
+    `SELECT call_sign AS "callSign", is_on_duty AS "isOnDuty",
+            current_lat AS "currentLat", current_lng AS "currentLng"
+     FROM ambulances WHERE id = $1 FOR UPDATE`,
     [ambulanceId],
   );
   const ambulance = rows[0];
@@ -122,7 +143,11 @@ async function lockRequestedAmbulance(client: PoolClient, ambulanceId: string): 
   if (active.rowCount) {
     throw new HttpError(409, 'ambulance_unavailable', `${ambulance.callSign} is already on another booking`);
   }
-  return { ambulanceId, callSign: ambulance.callSign, note: `Manually assigned ${ambulance.callSign}` };
+  const distanceKm =
+    ambulance.currentLat === null || ambulance.currentLng === null
+      ? null
+      : haversineKm({ lat: ambulance.currentLat, lng: ambulance.currentLng }, { lat: booking.pickupLat, lng: booking.pickupLng });
+  return { ambulanceId, callSign: ambulance.callSign, distanceKm, reason: `Manually assigned ${ambulance.callSign}` };
 }
 
 /**
@@ -148,7 +173,8 @@ async function lockAndPickNearest(client: PoolClient, booking: LockedBooking): P
   return {
     ambulanceId: pick.ambulance.id,
     callSign: pick.ambulance.callSign,
-    note: `Auto-assigned ${pick.ambulance.callSign} (${why}, ${pick.distanceKm.toFixed(1)} km)`,
+    distanceKm: pick.distanceKm,
+    reason: `Auto-assigned ${pick.ambulance.callSign}, ${why}`,
   };
 }
 

@@ -48,6 +48,16 @@ export function formatTime(iso: string | number): string {
   return new Date(iso).toLocaleTimeString('en-GB', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit' });
 }
 
+/** e.g. "10:52 (6 min) · 3.1 km". The ETA quoted at assignment; null if there is none. */
+export function formatEta(booking: {
+  etaAt: string | null;
+  etaMinutes: number | null;
+  pickupDistanceKm: number | null;
+}): string | null {
+  if (booking.etaAt === null || booking.etaMinutes === null || booking.pickupDistanceKm === null) return null;
+  return `${formatTime(booking.etaAt)} (${booking.etaMinutes} min) · ${booking.pickupDistanceKm.toFixed(1)} km`;
+}
+
 /** e.g. "13 Dec, 10:52". */
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', {

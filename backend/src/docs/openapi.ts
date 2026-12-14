@@ -347,6 +347,19 @@ export const openApiSpec = {
           notes: { type: 'string', nullable: true },
           status: bookingStatus,
           ambulanceId: nullableUuid,
+          pickupDistanceKm: {
+            type: 'number',
+            nullable: true,
+            description: 'Straight-line km from the ambulance to the pickup when it was assigned',
+          },
+          etaMinutes: {
+            type: 'integer',
+            nullable: true,
+            description:
+              'Estimated minutes to reach the pickup, set on assignment: straight line × 1.4 for roads, ' +
+              'at 25 km/h, plus 1 min turnout, rounded up. null until assigned, or if the ambulance had no location.',
+          },
+          etaAt: { ...dateTime, nullable: true, description: 'Assignment time + etaMinutes' },
           createdAt: dateTime,
           updatedAt: dateTime,
         },

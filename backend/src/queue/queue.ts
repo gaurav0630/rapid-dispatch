@@ -10,6 +10,8 @@ export type DispatchEvent =
       patientName: string;
       pickupAddress: string;
       ambulanceCallSign: string;
+      // Optional so messages queued before this field existed still parse. null = no estimate.
+      etaMinutes?: number | null;
       occurredAt: string; // ISO timestamp
     }
   | {

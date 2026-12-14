@@ -19,6 +19,10 @@ export type Booking = {
   notes: string | null;
   status: BookingStatus;
   ambulanceId: string | null;
+  // Set when an ambulance is assigned; null before that, or if its location was unknown.
+  pickupDistanceKm: number | null;
+  etaMinutes: number | null;
+  etaAt: string | null;
   createdAt: string;
   updatedAt: string;
 };

@@ -2,7 +2,7 @@
 
 import { type FormEvent, useState } from 'react';
 import { type ApiError, getBooking, toApiError, updateStatus } from '@/lib/api';
-import { STATUS_COLOR, STATUS_LABEL, formatDateTime } from '@/lib/labels';
+import { STATUS_COLOR, STATUS_LABEL, formatDateTime, formatEta } from '@/lib/labels';
 import { usePolling } from '@/lib/usePolling';
 import { PriorityChip, StatusChip, TypeChip } from './Chips';
 import { ErrorMessage } from './ErrorMessage';
@@ -76,6 +76,12 @@ export function BookingDetail({ id, callSigns, onClose, onChanged }: Props) {
             </dd>
             <dt>Ambulance</dt>
             <dd className="mono">{booking.ambulanceId ? (callSigns.get(booking.ambulanceId) ?? '–') : 'Not assigned'}</dd>
+            {booking.ambulanceId && (
+              <>
+                <dt>ETA at assignment</dt>
+                <dd className="mono">{formatEta(booking) ?? 'No ETA (ambulance location unknown)'}</dd>
+              </>
+            )}
             {booking.notes && (
               <>
                 <dt>Notes</dt>

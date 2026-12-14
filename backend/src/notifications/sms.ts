@@ -9,7 +9,9 @@ export function smsFor(event: DispatchEvent): Sms {
     case 'booking.assigned':
       return {
         to: event.callerPhone,
-        text: `RapidDispatch: Ambulance ${event.ambulanceCallSign} is on its way to ${event.pickupAddress} for ${event.patientName}. Ref ${ref}.`,
+        text: `RapidDispatch: Ambulance ${event.ambulanceCallSign} is on its way to ${event.pickupAddress} for ${event.patientName}.${
+          event.etaMinutes ? ` Expected in about ${event.etaMinutes} min.` : ''
+        } Ref ${ref}.`,
       };
     case 'booking.completed':
       return {

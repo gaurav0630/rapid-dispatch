@@ -70,7 +70,19 @@ Assigning an ambulance and completing a trip each publish an event (`booking.ass
 
 **Publish after commit:** events are published only after the database transaction commits, so nobody gets an SMS for an assignment that was rolled back. If publishing then fails (for example SQS is unreachable), the assignment is kept and the request still succeeds, because the dispatch matters more than the SMS. The error is logged and that SMS is lost. The proper fix is a **transactional outbox**: write the event to an `outbox` table in the same transaction as the booking change, and have a background worker publish and mark rows. That gives no lost events and no events for rolled-back changes, at the cost of one more table and a worker.
 
+### ETA on assignment
+
+When an ambulance is assigned, the booking stores `pickupDistanceKm`, `etaMinutes` and `etaAt`, and the caller's SMS says "Expected in about N min". The estimate uses no maps API, only stated assumptions (`backend/src/domain/eta.ts`):
+
+- road distance = straight-line distance × **1.4**, a common detour factor for city roads;
+- average speed **25 km/h**, a cautious figure for Hyderabad traffic even with a siren;
+- plus **1 min** for the crew to leave;
+- rounded **up**, because telling a caller "6 min" when the real time is 7 is worse than the reverse.
+
+`etaAt` is the assignment time (`now()` in the same transaction) plus `etaMinutes`. If the chosen ambulance has never reported a location (possible only with a manual pick), the booking is still assigned, the three fields stay `null`, and the history note says "location unknown, no ETA".
+
 ## Known gaps / what I'd do next
+- **ETA:** use a routing API with live traffic, and re-estimate from the ambulance's GPS while it is en route instead of quoting once.
 
 - **Notifications:** add a transactional outbox (see above), and a dead-letter queue so a message that keeps failing stops being retried forever. Also store each processed event id in the consumer, so a redelivered SQS message doesn't send a second SMS.
 

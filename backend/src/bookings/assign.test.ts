@@ -9,6 +9,8 @@ import { createApp } from '../app.js';
 import { InMemoryQueue } from '../queue/inMemoryQueue.js';
 import { config } from '../config.js';
 import { runMigrations } from '../db/migrations.js';
+import { haversineKm } from '../domain/dispatch.js';
+import { estimateEta } from '../domain/eta.js';
 
 const pool = new pg.Pool({ connectionString: config.databaseUrl });
 let server: Server;
@@ -21,6 +23,7 @@ const bookingIds: string[] = [];
 let ambA: string;
 let ambB: string;
 let ambOff: string;
+let ambNoLocation: string;
 
 async function insertAmbulance(callSign: string, onDuty: boolean): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
@@ -31,7 +34,7 @@ async function insertAmbulance(callSign: string, onDuty: boolean): Promise<strin
   return rows[0]!.id;
 }
 
-async function createBooking(): Promise<string> {
+async function createBooking(pickup = SPOT): Promise<string> {
   const res = await fetch(`${baseUrl}/bookings`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -39,8 +42,8 @@ async function createBooking(): Promise<string> {
       patientName: 'Race Test',
       callerPhone: '+919000000000',
       pickupAddress: 'Test spot',
-      pickupLat: SPOT.lat,
-      pickupLng: SPOT.lng,
+      pickupLat: pickup.lat,
+      pickupLng: pickup.lng,
     }),
   });
   const { id } = await res.json();
@@ -72,6 +75,12 @@ beforeAll(async () => {
   ambA = await insertAmbulance('TEST-RACE-A', true);
   ambB = await insertAmbulance('TEST-RACE-B', true);
   ambOff = await insertAmbulance('TEST-RACE-OFF', false);
+  // On duty but has never reported a location: can be chosen by hand, never auto-picked.
+  ambNoLocation = (
+    await pool.query<{ id: string }>(
+      `INSERT INTO ambulances (call_sign, registration_number, type) VALUES ('TEST-RACE-NOLOC', 'TEST-RACE-NOLOC', 'BLS') RETURNING id`,
+    )
+  ).rows[0]!.id;
 
   server = createApp({ pool, queue: new InMemoryQueue() }).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
@@ -81,7 +90,7 @@ beforeAll(async () => {
 afterAll(async () => {
   // Bookings first: their history rows reference the ambulances.
   await pool.query('DELETE FROM bookings WHERE id = ANY($1::uuid[])', [bookingIds]);
-  await pool.query('DELETE FROM ambulances WHERE id = ANY($1::uuid[])', [[ambA, ambB, ambOff]]);
+  await pool.query('DELETE FROM ambulances WHERE id = ANY($1::uuid[])', [[ambA, ambB, ambOff, ambNoLocation]]);
   await new Promise((resolve) => server.close(resolve));
   await pool.end();
 });
@@ -153,7 +162,45 @@ describe('POST /bookings/:id/assign: single requests', () => {
     expect([ambA, ambB]).toContain(json.ambulanceId);
     expect(json.history).toHaveLength(2);
     expect(json.history[1]).toMatchObject({ fromStatus: 'pending', toStatus: 'assigned', ambulanceId: json.ambulanceId });
-    expect(json.history[1].note).toMatch(/^Auto-assigned TEST-RACE-[AB] \(nearest free unit, 0\.0 km\)$/);
+    expect(json.history[1].note).toMatch(/^Auto-assigned TEST-RACE-[AB], nearest free unit \(0\.0 km, ETA 1 min\)$/);
+  });
+
+  it('auto-assign quotes an ETA and stores it on the booking', async () => {
+    await freeAmbulances();
+    const before = Date.now();
+    const { json } = await assign(await createBooking());
+
+    // The ambulance is at the pickup, so the ETA is only the turnout minute.
+    expect(json).toMatchObject({ pickupDistanceKm: 0, etaMinutes: 1 });
+    const etaAt = Date.parse(json.etaAt);
+    expect(etaAt - Date.parse(json.history[1].changedAt)).toBe(60_000); // assigned time + 1 min, exactly
+    expect(etaAt).toBeGreaterThanOrEqual(before + 60_000 - 1000);
+  });
+
+  it('manual assign estimates the ETA from the chosen ambulance\'s distance', async () => {
+    await freeAmbulances();
+    const farPickup = { lat: SPOT.lat + 0.045, lng: SPOT.lng }; // about 5 km north of the ambulances
+    const { status, json } = await assign(await createBooking(farPickup), ambB);
+
+    const km = haversineKm(SPOT, farPickup);
+    const eta = estimateEta(km);
+    expect(status).toBe(200);
+    expect(json.pickupDistanceKm).toBeCloseTo(km, 6);
+    expect(json.etaMinutes).toBe(eta.minutes);
+    expect(json.history[1].note).toBe(`Manually assigned TEST-RACE-B (${km.toFixed(1)} km, ETA ${eta.minutes} min)`);
+  });
+
+  it('manual assign of an ambulance with no known location: assigned, but no ETA', async () => {
+    await freeAmbulances();
+    const { status, json } = await assign(await createBooking(), ambNoLocation);
+    expect(status).toBe(200);
+    expect(json).toMatchObject({ status: 'assigned', pickupDistanceKm: null, etaMinutes: null, etaAt: null });
+    expect(json.history[1].note).toBe('Manually assigned TEST-RACE-NOLOC (location unknown, no ETA)');
+  });
+
+  it('a new booking has no ETA until it is assigned', async () => {
+    const res = await fetch(`${baseUrl}/bookings/${await createBooking()}`);
+    expect(await res.json()).toMatchObject({ pickupDistanceKm: null, etaMinutes: null, etaAt: null });
   });
 
   it('accepts an empty body (no JSON at all) as auto-assign', async () => {
@@ -167,7 +214,7 @@ describe('POST /bookings/:id/assign: single requests', () => {
     await freeAmbulances();
     const { status, json } = await assign(await createBooking(), ambB);
     expect(status).toBe(200);
-    expect(json.history[1].note).toBe('Manually assigned TEST-RACE-B');
+    expect(json.history[1].note).toBe('Manually assigned TEST-RACE-B (0.0 km, ETA 1 min)');
   });
 
   it('409 when the chosen ambulance is off duty', async () => {

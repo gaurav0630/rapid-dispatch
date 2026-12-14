@@ -91,6 +91,7 @@ describe('publishing booking events', () => {
         patientName: 'Events Test',
         pickupAddress: 'Road No. 12, Banjara Hills',
         ambulanceCallSign: 'TEST-EVENTS',
+        etaMinutes: null, // TEST-EVENTS has no reported location, so no ETA
         occurredAt: expect.any(String),
       },
     ]);

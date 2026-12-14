@@ -30,6 +30,17 @@ describe('smsFor', () => {
     });
   });
 
+  it('assigned with an ETA: tells the caller roughly when to expect it', () => {
+    expect(smsFor({ ...assigned, etaMinutes: 7 }).text).toBe(
+      'RapidDispatch: Ambulance HYD-ALS-01 is on its way to Road No. 12, Banjara Hills for Ravi Kumar. Expected in about 7 min. Ref 1a2b3c4d.',
+    );
+  });
+
+  it('assigned with no ETA (null, or an older message without the field): no time promised', () => {
+    expect(smsFor({ ...assigned, etaMinutes: null }).text).toBe(smsFor(assigned).text);
+    expect(smsFor(assigned).text).not.toContain('Expected');
+  });
+
   it('completed: confirms the trip is closed', () => {
     expect(smsFor(completed).text).toBe(
       'RapidDispatch: Trip for Ravi Kumar is complete (ambulance HYD-ALS-01). Ref 1a2b3c4d. Get well soon.',

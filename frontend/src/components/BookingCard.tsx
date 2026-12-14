@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { type ApiError, type Booking, assignBooking, toApiError, updateStatus } from '@/lib/api';
 import { NEXT_STATUS, minutesSince } from '@/lib/board';
-import { STATUS_LABEL } from '@/lib/labels';
+import { STATUS_LABEL, formatEta } from '@/lib/labels';
 import { PriorityChip, TypeChip } from './Chips';
 import { ErrorMessage } from './ErrorMessage';
 import styles from './board.module.css';
@@ -35,6 +35,8 @@ export function BookingCard({ booking, ambulanceCallSign, now, onChanged }: Prop
   }
 
   const next = NEXT_STATUS[booking.status];
+  // The ETA only matters while the ambulance is on its way.
+  const eta = booking.status === 'assigned' || booking.status === 'en_route' ? formatEta(booking) : null;
 
   return (
     <article className={`${styles.card} ${styles[booking.priority]}`}>
@@ -57,6 +59,11 @@ export function BookingCard({ booking, ambulanceCallSign, now, onChanged }: Prop
       {ambulanceCallSign && (
         <p className={styles.ambulance}>
           <span className="muted">Ambulance</span> <span className="mono">{ambulanceCallSign}</span>
+        </p>
+      )}
+      {eta && (
+        <p className={styles.ambulance} title="Estimated when the ambulance was assigned">
+          <span className="muted">ETA</span> <span className="mono">{eta}</span>
         </p>
       )}
 

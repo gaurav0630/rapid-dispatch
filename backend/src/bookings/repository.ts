@@ -25,6 +25,10 @@ export type Booking = {
   notes: string | null;
   status: BookingStatus;
   ambulanceId: string | null;
+  // Set when an ambulance is assigned; null before that, or if its location was unknown.
+  pickupDistanceKm: number | null;
+  etaMinutes: number | null;
+  etaAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -35,6 +39,7 @@ const BOOKING_COLUMNS = `
   id, patient_name AS "patientName", caller_phone AS "callerPhone",
   pickup_address AS "pickupAddress", pickup_lat AS "pickupLat", pickup_lng AS "pickupLng",
   requested_type AS "requestedType", priority, notes, status, ambulance_id AS "ambulanceId",
+  pickup_distance_km AS "pickupDistanceKm", eta_minutes AS "etaMinutes", eta_at AS "etaAt",
   created_at AS "createdAt", updated_at AS "updatedAt"`;
 
 /**
