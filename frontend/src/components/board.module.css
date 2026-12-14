@@ -1,168 +1,218 @@
-/* Dispatcher board. Shared pieces (panel, chip, btn, field, alert) come from globals.css. */
+/* Dispatch board. Shared pieces (card, chip, btn, alert) come from globals.css. */
 
-.live {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #16a34a;
-  margin-right: 2px;
-  box-shadow: 0 0 0 3px #dcfce7;
-}
-
+/* ---------- KPI cards ---------- */
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.dark {
-  background: var(--text);
-  border-color: var(--text);
-  color: #fff;
-}
-.dark span:not(:nth-child(2)) {
-  color: #c9ced6;
-}
-
-/* ---------- New booking form (inside the drawer) ---------- */
-.form {
-  display: flex;
-  flex-direction: column;
   gap: 12px;
 }
-.row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+.kpi {
+  gap: 2px;
+}
+.kpiLabel {
+  font-size: 13px;
+  color: var(--muted);
+}
+.kpiValue {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.kpiOf {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.kpiNote {
+  font-size: 12px;
+  color: var(--muted);
+}
+.kpiUrgent {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+.kpiSkeleton {
+  width: 56px;
+  height: 30px;
+  margin: 2px 0;
 }
 
 /* ---------- Columns ---------- */
+.scroller {
+  overflow-x: auto;
+}
 .columns {
   display: grid;
-  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(230px, 1fr));
   gap: 14px;
   align-items: start;
-  min-width: 0;
+  min-width: 960px;
 }
-
 .column {
-  background: #eceef2;
-  border-radius: 12px;
-  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-height: 160px;
+  min-width: 0;
 }
-
 .columnHead {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 4px 2px;
   font-size: 14px;
-  padding: 2px 4px;
 }
-
-.count {
-  margin-left: auto;
-  background: var(--surface);
+.columnDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
 }
-
-.empty {
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
-  padding: 18px 0;
-  border: 1px dashed var(--border-strong);
-  border-radius: 10px;
-}
-
-/* ---------- Card ---------- */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--border-strong);
-  border-radius: 10px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 13px;
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
-}
-.critical {
-  border-left-color: var(--brand);
-}
-.high {
-  border-left-color: #d97706;
-}
-.normal {
-  border-left-color: #9ca3af;
-}
-
-.cardHeader {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.wait {
-  margin-left: auto;
-  color: var(--muted);
-}
-
-.patient {
+.columnName {
   font-weight: 600;
   font-size: 14px;
 }
-
-.notes {
-  background: #f8f9fb;
-  border-radius: 6px;
-  padding: 6px 8px;
-  color: var(--subtle-text);
+.empty {
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
 }
 
-.ambulance {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
+/* ---------- Card ---------- */
+.critical {
+  border-color: var(--brand-border);
 }
-
-.actions {
+.cardTop {
   display: flex;
+  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
 }
-.actions :global(.btn) {
-  flex: 1;
+.ago {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.agoUrgent {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+.patient {
+  font-weight: 600;
+  font-size: 15px;
+}
+.line {
+  font-size: 13px;
+}
+.lbl {
+  display: inline-block;
+  width: 38px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.unit {
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.eta {
+  color: var(--link);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.firstAction {
+  margin-top: 4px;
 }
 
-/* ---------- Loading skeleton ---------- */
-.cardSkeleton {
-  border-left-color: var(--border);
+/* ---------- Phones: stacked columns that open and close ---------- */
+.columnToggle,
+.columnClosed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font: 600 14px var(--font-sans);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
 }
-.kpiSkeleton {
-  display: block;
-  width: 48px;
-  height: 30px;
-  margin: 3px 0;
+.columnClosed {
+  min-height: 52px;
+  padding: 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.columnHint {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.chevron {
+  display: flex;
+  color: var(--muted);
+}
+.columnToggle .chevron {
+  margin-left: auto;
 }
 
-@media (max-width: 1200px) {
-  .columns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* "main .fab" outranks the global .btn. */
+main .fab {
+  position: fixed;
+  right: 16px;
+  bottom: 24px;
+  z-index: 10;
+  border-radius: 999px;
+  min-height: 52px;
+  padding: 0 20px;
+  box-shadow: 0 6px 16px rgb(200 16 46 / 0.35);
 }
-@media (max-width: 900px) {
+
+@media (max-width: 1100px) {
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 640px) {
+
+@media (max-width: 759px) {
+  .page {
+    padding: 16px 16px 100px;
+    gap: 14px;
+  }
+  .kpis {
+    display: flex;
+  }
+  .kpi {
+    width: 150px;
+  }
+  .kpiLabel,
+  .kpiNote {
+    font-size: 12px;
+  }
+  .kpiNote {
+    font-weight: 600;
+  }
+  .kpiValue {
+    font-size: 24px;
+  }
+  .scroller {
+    overflow: visible;
+  }
   .columns {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    min-width: 0;
   }
 }

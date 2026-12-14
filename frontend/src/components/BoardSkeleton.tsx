@@ -6,9 +6,9 @@ import styles from './board.module.css';
 const CARDS_PER_COLUMN = [2, 1, 1, 1];
 
 /** A KPI number placeholder while loading; a dash if loading failed. */
-export function KpiSkeleton({ loading, dark = false }: { loading: boolean; dark?: boolean }) {
+export function KpiSkeleton({ loading }: { loading: boolean }) {
   if (!loading) return '–';
-  return <span className={`skeleton ${dark ? 'skeleton-dark' : ''} ${styles.kpiSkeleton}`} aria-hidden="true" />;
+  return <span className={`skeleton ${styles.kpiSkeleton}`} aria-hidden="true" />;
 }
 
 /**
@@ -17,27 +17,29 @@ export function KpiSkeleton({ loading, dark = false }: { loading: boolean; dark?
  */
 export function BoardSkeleton() {
   return (
-    <div className={styles.columns} aria-busy="true" aria-label="Loading bookings">
-      {ACTIVE_STATUSES.map((status, i) => (
-        <section key={status} className={styles.column} aria-hidden="true">
-          <h2 className={styles.columnHead}>
-            <span className="dot" style={{ background: STATUS_COLOR[status] }} />
-            {STATUS_LABEL[status]}
-          </h2>
-          {Array.from({ length: CARDS_PER_COLUMN[i] ?? 1 }, (_, n) => (
-            <div key={n} className={`${styles.card} ${styles.cardSkeleton}`}>
-              <div className={styles.cardHeader}>
-                <span className="skeleton" style={{ width: 64, height: 20, borderRadius: 999 }} />
-                <span className="skeleton" style={{ width: 40, height: 14, marginLeft: 'auto' }} />
+    <div className={styles.scroller} aria-busy="true" aria-label="Loading bookings">
+      <div className={styles.columns}>
+        {ACTIVE_STATUSES.map((status, i) => (
+          <section key={status} className={styles.column} aria-hidden="true">
+            <h2 className={styles.columnHead}>
+              <span className={styles.columnDot} style={{ background: STATUS_COLOR[status] }} />
+              <span className={styles.columnName}>{STATUS_LABEL[status]}</span>
+            </h2>
+            {Array.from({ length: CARDS_PER_COLUMN[i] ?? 1 }, (_, n) => (
+              <div key={n} className="card">
+                <div className={styles.cardTop}>
+                  <span className="skeleton" style={{ width: 64, height: 22, borderRadius: 999 }} />
+                  <span className="skeleton" style={{ width: 60, height: 14 }} />
+                  <span className="skeleton" style={{ width: 44, height: 14, marginLeft: 'auto' }} />
+                </div>
+                <span className="skeleton" style={{ width: '60%', height: 18 }} />
+                <span className="skeleton" style={{ width: '90%', height: 14 }} />
+                <span className="skeleton" style={{ width: '100%', height: 44, borderRadius: 8, marginTop: 4 }} />
               </div>
-              <span className="skeleton" style={{ width: '70%', height: 16 }} />
-              <span className="skeleton" style={{ width: '90%', height: 12 }} />
-              <span className="skeleton" style={{ width: '50%', height: 12 }} />
-              <span className="skeleton" style={{ width: '100%', height: 34, borderRadius: 8 }} />
-            </div>
-          ))}
-        </section>
-      ))}
+            ))}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

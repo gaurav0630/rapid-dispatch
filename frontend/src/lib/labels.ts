@@ -20,6 +20,23 @@ export const STATUS_COLOR: Record<BookingStatus, string> = {
   cancelled: '#9CA3AF',
 };
 
+/** Status chip colours: background and text. Cancelled is also struck through (see StatusChip). */
+export const STATUS_CHIP: Record<BookingStatus, { background: string; color: string }> = {
+  pending: { background: '#F1F2F4', color: '#374151' },
+  assigned: { background: '#EFF4FF', color: '#1D4ED8' },
+  en_route: { background: '#F3EEFF', color: '#6D28D9' },
+  arrived: { background: '#FFF6E5', color: '#92400E' },
+  completed: { background: '#ECFDF3', color: '#166534' },
+  cancelled: { background: '#F1F2F4', color: '#5B6472' },
+};
+
+/** Background of the ambulance strip on a board card, one tint per column. */
+export const STATUS_TINT: Partial<Record<BookingStatus, string>> = {
+  assigned: '#EFF4FF',
+  en_route: '#F3EEFF',
+  arrived: '#FFF6E5',
+};
+
 export const PRIORITY_LABEL: Record<Priority, string> = {
   critical: 'Critical',
   high: 'Urgent',
@@ -32,6 +49,25 @@ export const PRIORITY_CHIP: Record<Priority, { background: string; color: string
   high: { background: '#FFF1E0', color: '#9A4A00' },
   normal: { background: '#EEF1F5', color: '#3F4855' },
 };
+
+export const TYPE_CHIP: Record<'ALS' | 'BLS', { background: string; color: string }> = {
+  ALS: { background: '#EFF4FF', color: '#1D4ED8' },
+  BLS: { background: '#F1F2F4', color: '#374151' },
+};
+
+/**
+ * Short booking number for people, e.g. "RD-3F2A9C", from the first 6 characters of the
+ * UUID. The API has no human booking number yet; the SMS uses the same UUID prefix as its "Ref".
+ */
+export function shortId(id: string): string {
+  return `RD-${id.slice(0, 6).toUpperCase()}`;
+}
+
+/** 'TS09UA0101' → 'TS09 UA 0101', the way number plates are read out. Other formats are kept as they are. */
+export function formatRegistration(reg: string): string {
+  const m = /^([A-Z]{2}\d{2})([A-Z]{1,3})(\d{1,4})$/.exec(reg.replace(/\s+/g, ''));
+  return m ? `${m[1]} ${m[2]} ${m[3]}` : reg;
+}
 
 export const TIMEZONE = 'Asia/Kolkata';
 
@@ -56,6 +92,27 @@ export function formatEta(booking: {
 }): string | null {
   if (booking.etaAt === null || booking.etaMinutes === null || booking.pickupDistanceKm === null) return null;
   return `${formatTime(booking.etaAt)} (${booking.etaMinutes} min) · ${booking.pickupDistanceKm.toFixed(1)} km`;
+}
+
+/** Clock time with seconds in Hyderabad, e.g. "10:41:08". */
+export function formatTimeSeconds(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-GB', {
+    timeZone: TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+/** "13 Dec 2026" for a YYYY-MM-DD date. Noon UTC keeps it on the same day in IST. */
+export function formatDay(date: string, weekday = false): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', {
+    timeZone: TIMEZONE,
+    ...(weekday && { weekday: 'long' }),
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 /** e.g. "13 Dec, 10:52". */

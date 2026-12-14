@@ -2,29 +2,19 @@
 
 import { useState } from 'react';
 import { type BookingStatus, getDailySummary } from '@/lib/api';
-import { STATUS_COLOR, STATUS_LABEL, TIMEZONE, formatDuration, formatTime } from '@/lib/labels';
+import { STATUS_COLOR, STATUS_LABEL, formatDay, formatDuration, formatTime } from '@/lib/labels';
 import { usePolling } from '@/lib/usePolling';
 import { PriorityChip } from './Chips';
+import { TopBar } from './TopBar';
 import styles from './summary.module.css';
 
 const POLL_MS = 30_000; // the day's numbers move slowly; no need for the board's 3 s
 const STATUS_ORDER: BookingStatus[] = ['pending', 'assigned', 'en_route', 'arrived', 'completed', 'cancelled'];
 const BAR_MAX_PX = 132;
 
-/** "Sunday, 13 Dec 2026", for a YYYY-MM-DD date. Noon UTC keeps it on the same day in IST. */
-function longDate(date: string) {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', {
-    timeZone: TIMEZONE,
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
 export function DailySummaryView() {
   const [date, setDate] = useState(''); // '' = today (the API decides what today is in Hyderabad)
-  const { data, error } = usePolling((signal) => getDailySummary(date || null, signal), POLL_MS, date);
+  const { data, error, lastUpdated } = usePolling((signal) => getDailySummary(date || null, signal), POLL_MS, date);
 
   // The API caps `to` at now, so a full 24 h window means the day is over.
   const dayIsOver = data !== null && Date.parse(data.to) - Date.parse(data.from) >= 86_400_000;
@@ -33,17 +23,22 @@ export function DailySummaryView() {
   const completedPct = data && data.totals.bookings > 0 ? Math.round((data.totals.completed / data.totals.bookings) * 100) : 0;
 
   return (
-    <main className="page">
+    <>
+      <TopBar title="Daily summary" subtitle={data ? formatDay(data.date) : 'Loading…'} lastUpdated={lastUpdated} error={error} />
+      <main className={`page page-narrow ${styles.page}`}>
       <div className="page-head">
         <div>
-          <h1>Daily summary</h1>
+          <h1>
+            <span className="desktop-only">Daily summary</span>
+            <span className="mobile-only">{dayIsOver ? 'That day' : 'Today so far'}</span>
+          </h1>
           <p>
             {data
-              ? `${longDate(data.date)} · midnight to ${dayIsOver ? 'midnight' : formatTime(data.to)}`
+              ? `${formatDay(data.date, true)} · midnight to ${dayIsOver ? 'midnight' : formatTime(data.to)}`
               : 'Loading…'}
           </p>
         </div>
-        <label className="field">
+        <label className="filter-field">
           Date
           <input
             type="date"
@@ -81,7 +76,7 @@ export function DailySummaryView() {
               {/* The state machine only allows cancelling before the ambulance reaches pickup. */}
               <span className="stat-note">All before pickup</span>
             </div>
-            <div className={`panel ${styles.dark}`} style={{ gap: 2 }}>
+            <div className="panel panel-dark" style={{ gap: 2 }}>
               <span className="stat-label">Avg requested to at pickup</span>
               <span className="stat-value">{formatDuration(data.pickup.avgSeconds)}</span>
               <span className="stat-note">
@@ -175,7 +170,7 @@ export function DailySummaryView() {
                   {data.perHour.map((_, hour) => (
                     <span key={hour}>
                       {String(hour).padStart(2, '0')}
-                      {!dayIsOver && hour === data.perHour.length - 1 && ' (so far)'}
+                      {!dayIsOver && hour === data.perHour.length - 1 && <span className="desktop-only"> (so far)</span>}
                     </span>
                   ))}
                 </div>
@@ -184,6 +179,7 @@ export function DailySummaryView() {
           </section>
         </>
       )}
-    </main>
+      </main>
+    </>
   );
 }

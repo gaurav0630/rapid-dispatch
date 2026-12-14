@@ -1,143 +1,66 @@
-.prioritySelect {
-  width: 180px;
+/* All bookings. Table styles come from globals.css (.table, .table-wrap). */
+.page {
+  gap: 18px;
 }
 
 .filters {
   display: flex;
   flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.search {
+  flex: 1 1 260px;
+}
+.status {
+  min-width: 170px;
+}
+.priority {
+  min-width: 150px;
+}
+
+.active {
+  display: flex;
   gap: 8px;
-}
-
-.filter {
-  display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--subtle-text);
-  font: 600 13px var(--font-sans);
-  cursor: pointer;
-}
-.filter:hover {
-  background: var(--subtle);
-}
-.filterOn {
-  background: var(--text);
-  border-color: var(--text);
-  color: #fff;
-}
-.filterOn:hover {
-  background: #1f2937;
-}
-
-.state {
-  padding: 32px 8px;
-  text-align: center;
+  font-size: 13px;
   color: var(--muted);
 }
-
-.tableWrap {
-  overflow-x: auto;
-}
-
-.table tbody tr {
-  cursor: pointer;
-}
-.table tbody tr:hover td {
-  background: #f8f9fb;
-}
-.selected td {
-  background: #eef4ff !important;
-}
-
-.rowLink {
+.active .activeChip {
   border: 0;
-  background: none;
-  padding: 0;
-  font: 600 13px var(--font-sans);
-  color: var(--text);
   cursor: pointer;
-  text-align: left;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 .address {
   max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 8px 4px 4px;
-  border-top: 1px solid var(--row-border);
+.selected td,
+.selected th {
+  background: #f7f8fa !important;
 }
-.pager span {
-  margin-right: auto;
-}
-
-/* ---------- Detail panel ---------- */
-
-
-.chips {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: 90px 1fr;
-  gap: 8px 12px;
-  font-size: 13px;
-}
-.facts dt {
-  color: var(--muted);
-}
-.facts dd {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.subhead {
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.state {
+  padding: 28px 16px;
+  text-align: center;
   color: var(--muted);
 }
 
-.timeline {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  border-left: 2px solid var(--row-border);
-  margin-left: 4px;
-  padding-left: 14px;
-}
-.timeline li {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  margin-left: -20px;
-  font-size: 13px;
-}
-.timeline :global(.dot) {
-  width: 10px;
-  height: 10px;
-  box-shadow: 0 0 0 3px var(--surface);
-}
-
-.cancel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  border-top: 1px solid var(--row-border);
-  padding-top: 14px;
+/* Phones: search on its own row, then status and priority side by side. */
+@media (max-width: 759px) {
+  .page {
+    padding: 16px;
+    gap: 14px;
+  }
+  .search {
+    flex: 1 1 100%;
+  }
+  .status,
+  .priority {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }

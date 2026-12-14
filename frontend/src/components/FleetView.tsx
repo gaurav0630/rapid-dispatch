@@ -1,26 +1,34 @@
 'use client';
 
+import { useState } from 'react';
 import { type Ambulance, listActiveBookings, listAmbulances } from '@/lib/api';
-import { formatDateTime, formatTime } from '@/lib/labels';
+import { nearestArea } from '@/lib/geo';
+import { STATUS_LABEL, formatRegistration, shortId } from '@/lib/labels';
+import { useIsPhone } from '@/lib/useMediaQuery';
 import { usePolling } from '@/lib/usePolling';
-import { PriorityChip, StatusChip, TypeChip } from './Chips';
+import { BookingDetail } from './BookingDetail';
+import { TypeChip } from './Chips';
+import { CityMap, MapPin } from './CityMap';
+import { ChevronRight } from './icons';
+import { TopBar } from './TopBar';
 import styles from './fleet.module.css';
 
 const POLL_MS = 5000;
 
-type Filter = 'all' | 'available' | 'busy' | 'off';
+type State = 'available' | 'busy' | 'off';
+type Filter = 'all' | 'available' | 'busy' | 'als';
 
 /** Availability is derived by the API (on duty + no active booking); this only names it. */
-function stateOf(a: Ambulance): Exclude<Filter, 'all'> {
+function stateOf(a: Ambulance): State {
   if (!a.isOnDuty) return 'off';
   return a.isAvailable ? 'available' : 'busy';
 }
 
-const STATE_CHIP = {
-  available: { label: 'Available', background: '#DCFCE7', color: '#166534' },
-  busy: { label: 'On a job', background: '#DBEAFE', color: '#1E40AF' },
-  off: { label: 'Off duty', background: '#EEF1F5', color: '#3F4855' },
-} as const;
+const STATE_STYLE: Record<State, { label: string; background: string; color: string; marker: string }> = {
+  available: { label: 'Available', background: '#ECFDF3', color: '#166534', marker: '#15803D' },
+  busy: { label: 'Busy', background: '#F1F2F4', color: '#374151', marker: '#6B7280' },
+  off: { label: 'Off duty', background: '#F7F8FA', color: '#8A929E', marker: '#B4BBC5' },
+};
 
 async function loadFleet(signal: AbortSignal) {
   const [fleet, active] = await Promise.all([listAmbulances(signal), listActiveBookings(signal)]);
@@ -28,108 +36,162 @@ async function loadFleet(signal: AbortSignal) {
 }
 
 export function FleetView() {
-  const { data, error, lastUpdated } = usePolling(loadFleet, POLL_MS);
+  const { data, error, lastUpdated, refresh } = usePolling(loadFleet, POLL_MS);
+  const isPhone = useIsPhone();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
   const ambulances = data?.ambulances ?? [];
-  const count = (state: Exclude<Filter, 'all'>) => ambulances.filter((a) => stateOf(a) === state).length;
+  const count = (state: State) => ambulances.filter((a) => stateOf(a) === state).length;
+  const als = ambulances.filter((a) => a.type === 'ALS').length;
+  const shown = ambulances.filter((a) =>
+    filter === 'all' ? true : filter === 'als' ? a.type === 'ALS' : stateOf(a) === filter,
+  );
+
+  const summary = (
+    <div className={styles.summary}>
+      <span className="chip chip-lg" style={{ background: STATE_STYLE.available.background, color: STATE_STYLE.available.color }}>
+        <span className={styles.mark} style={{ background: STATE_STYLE.available.marker }} />
+        {count('available')} available
+      </span>
+      <span className="chip chip-lg">
+        <span className={styles.mark} style={{ background: STATE_STYLE.busy.marker }} />
+        {count('busy')} busy
+      </span>
+      {count('off') > 0 && <span className="chip chip-lg">{count('off')} off duty</span>}
+      <span className="chip chip-lg" style={{ background: '#EFF4FF', color: '#1D4ED8' }}>
+        {als} ALS · {ambulances.length - als} BLS
+      </span>
+    </div>
+  );
+
+  const filters: { value: Filter; label: string }[] = [
+    { value: 'all', label: `All · ${ambulances.length}` },
+    { value: 'available', label: `Available · ${count('available')}` },
+    { value: 'busy', label: `Busy · ${count('busy')}` },
+    { value: 'als', label: 'ALS only' },
+  ];
 
   return (
-    <main className="page page-wide">
-      <div className="page-head">
-        <div>
-          <h1>Fleet</h1>
-          <p>
-            {ambulances.length} ambulances across Hyderabad
-            {lastUpdated !== null && ` · updated ${formatTime(lastUpdated)}`}
-          </p>
+    <>
+      <TopBar title="Fleet" subtitle={`${ambulances.length} ambulances · updates every ${POLL_MS / 1000}s`} lastUpdated={lastUpdated} error={error} />
+      <main className={`page ${styles.page}`}>
+        <div className="page-head desktop-only">
+          <div>
+            <h1>Ambulance fleet</h1>
+            <p>
+              {ambulances.length} ambulances across Hyderabad · positions update every {POLL_MS / 1000} seconds
+            </p>
+          </div>
+          {data && summary}
         </div>
-      </div>
+        {data && <div className="mobile-only">{summary}</div>}
 
-      <section className={styles.kpis}>
-        <div className="panel" style={{ gap: 2 }}>
-          <span className="stat-label">Available now</span>
-          <span className="stat-value" style={{ color: 'var(--success)' }}>
-            {data ? count('available') : '–'}
-          </span>
-          <span className="stat-note">On duty with no active booking</span>
-        </div>
-        <div className="panel" style={{ gap: 2 }}>
-          <span className="stat-label">On a job</span>
-          <span className="stat-value">{data ? count('busy') : '–'}</span>
-          <span className="stat-note">Assigned, en route or at pickup</span>
-        </div>
-        <div className="panel" style={{ gap: 2 }}>
-          <span className="stat-label">Off duty</span>
-          <span className="stat-value">{data ? count('off') : '–'}</span>
-          <span className="stat-note">Not offered for dispatch</span>
-        </div>
-        <div className={`panel ${styles.dark}`} style={{ gap: 2 }}>
-          <span className="stat-label">ALS units free</span>
-          <span className="stat-value">
-            {data ? ambulances.filter((a) => a.type === 'ALS' && a.isAvailable).length : '–'}
-          </span>
-          <span className="stat-note">of {ambulances.filter((a) => a.type === 'ALS').length} ALS in the fleet</span>
-        </div>
-      </section>
+        {error && (
+          <div role="alert" className="alert">
+            <strong>Could not load the fleet: {error}</strong> Retrying every {POLL_MS / 1000} s.
+          </div>
+        )}
 
-      {error && (
-        <div role="alert" className="alert">
-          <strong>Could not load the fleet: {error}</strong> Retrying every {POLL_MS / 1000} s.
+        <CityMap
+          label="Map of ambulance positions"
+          height={isPhone ? 220 : 320}
+          detailed
+          legend={
+            <>
+              <span>
+                <span className="square" style={{ background: STATE_STYLE.available.marker }} /> Available
+              </span>
+              <span>
+                <span className="square" style={{ background: STATE_STYLE.busy.marker }} /> Busy
+              </span>
+            </>
+          }
+        >
+          {ambulances
+            .filter((a) => a.currentLat !== null && a.currentLng !== null)
+            .map((a) => (
+              <MapPin key={a.id} at={{ lat: a.currentLat!, lng: a.currentLng! }} color={STATE_STYLE[stateOf(a)].marker}>
+                {a.registrationNumber.slice(-4)}
+              </MapPin>
+            ))}
+        </CityMap>
+
+        <div className="scroll-row" role="group" aria-label="Filter fleet">
+          {filters.map((f) => (
+            <button key={f.value} type="button" className="btn" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>
+              {f.label}
+            </button>
+          ))}
         </div>
+
+        <div className="swipe-hint">
+          <span>Swipe sideways to see every column</span>
+          <ChevronRight size={14} />
+          <span>ID column stays pinned</span>
+        </div>
+
+        <div className="table-wrap">
+          {data === null ? (
+            !error && <p className={styles.state}>Loading…</p>
+          ) : shown.length === 0 ? (
+            <p className={styles.state}>No ambulances match this filter.</p>
+          ) : (
+            <table className="table table-sticky" style={{ minWidth: 980 }}>
+              <thead>
+                <tr>
+                  <th scope="col" style={{ width: '16%' }}>Vehicle</th>
+                  <th scope="col" style={{ width: '10%' }}>Type</th>
+                  <th scope="col" style={{ width: '12%' }}>Status</th>
+                  <th scope="col" style={{ width: '20%' }}>Near</th>
+                  <th scope="col" style={{ width: '20%' }}>Lat, Lng</th>
+                  <th scope="col" style={{ width: '22%' }}>Current booking</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((a) => {
+                  const state = STATE_STYLE[stateOf(a)];
+                  const job = a.activeBookingId ? data.bookings.get(a.activeBookingId) : undefined;
+                  const located = a.currentLat !== null && a.currentLng !== null;
+                  return (
+                    <tr key={a.id}>
+                      <th scope="row" className="mono" style={{ fontWeight: 500 }} title={a.callSign}>
+                        {formatRegistration(a.registrationNumber)}
+                      </th>
+                      <td>
+                        <TypeChip type={a.type} />
+                      </td>
+                      <td>
+                        <span className="chip" style={{ background: state.background, color: state.color }}>
+                          {state.label}
+                        </span>
+                      </td>
+                      <td className={located ? undefined : 'faint'}>
+                        {located ? nearestArea({ lat: a.currentLat!, lng: a.currentLng! }) : 'No location reported'}
+                      </td>
+                      <td className="mono">{located ? `${a.currentLat!.toFixed(4)}, ${a.currentLng!.toFixed(4)}` : '–'}</td>
+                      {job ? (
+                        <td>
+                          <button type="button" className="linkbtn mono" onClick={() => setSelectedId(job.id)}>
+                            {shortId(job.id)}
+                          </button>{' '}
+                          · {STATUS_LABEL[job.status]}
+                        </td>
+                      ) : (
+                        <td className="faint">None</td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </main>
+
+      {selectedId && (
+        <BookingDetail key={selectedId} id={selectedId} ambulances={ambulances} onClose={() => setSelectedId(null)} onChanged={refresh} />
       )}
-
-      {data === null ? (
-        !error && <p className="muted">Loading…</p>
-      ) : (
-        <section className={styles.grid}>
-          {ambulances.map((a) => {
-            const state = STATE_CHIP[stateOf(a)];
-            const job = a.activeBookingId ? data.bookings.get(a.activeBookingId) : undefined;
-            return (
-              <article key={a.id} className={`panel ${styles.card} ${a.isOnDuty ? '' : styles.off}`}>
-                <header className={styles.cardHead}>
-                  <div>
-                    <p className={styles.callSign}>{a.callSign}</p>
-                    <p className="mono muted">{a.registrationNumber}</p>
-                  </div>
-                  <TypeChip type={a.type} />
-                </header>
-
-                <span className="chip" style={{ background: state.background, color: state.color, alignSelf: 'flex-start' }}>
-                  {state.label}
-                </span>
-
-                {job ? (
-                  <div className={styles.job}>
-                    <div className={styles.jobChips}>
-                      <StatusChip status={job.status} />
-                      <PriorityChip priority={job.priority} />
-                    </div>
-                    <p>
-                      <strong>{job.patientName}</strong>
-                    </p>
-                    <p className="muted">{job.pickupAddress}</p>
-                  </div>
-                ) : (
-                  <p className={styles.noJob}>{a.isOnDuty ? 'Ready for the next booking' : 'Not on shift'}</p>
-                )}
-
-                <footer className={styles.location}>
-                  {a.currentLat !== null && a.currentLng !== null ? (
-                    <>
-                      <span className="mono">
-                        {a.currentLat.toFixed(4)}, {a.currentLng.toFixed(4)}
-                      </span>
-                      {a.locationUpdatedAt && <span>seen {formatDateTime(a.locationUpdatedAt)}</span>}
-                    </>
-                  ) : (
-                    <span>No location reported</span>
-                  )}
-                </footer>
-              </article>
-            );
-          })}
-        </section>
-      )}
-    </main>
+    </>
   );
 }

@@ -1,0 +1,187 @@
+/* Booking detail panel (inside Drawer). */
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chips {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.head .name {
+  font-size: 20px;
+}
+.head .mobileName {
+  font-size: 22px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---------- Trip progress ---------- */
+.steps {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.step {
+  display: flex;
+  gap: 12px;
+}
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 14px;
+}
+.stepDot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  flex: none;
+}
+.stepDone {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+.stepNext {
+  border-color: #2563eb;
+}
+.stepCancelled {
+  background: var(--faint);
+  border-color: var(--faint);
+}
+.stepLine {
+  width: 2px;
+  flex: 1;
+  min-height: 18px;
+  background: var(--border);
+}
+.stepLineDone {
+  background: #2563eb;
+}
+.stepText {
+  display: flex;
+  justify-content: space-between;
+  flex: 1;
+  gap: 8px;
+  padding-bottom: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.stepFuture {
+  font-weight: 400;
+  color: var(--muted);
+}
+.nextTag {
+  color: var(--link);
+  font-weight: 600;
+}
+
+/* ---------- Assigned ambulance ---------- */
+.unit {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #eff4ff;
+  border-radius: 10px;
+  padding: 14px;
+}
+.unitIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.unitText {
+  flex: 1;
+  min-width: 0;
+}
+.unitReg {
+  font-size: 15px;
+}
+.unitSub {
+  font-size: 12px;
+  color: #374151;
+}
+.unitEta {
+  text-align: right;
+}
+.etaValue {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--link);
+  white-space: nowrap;
+}
+
+/* ---------- Facts ---------- */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.wide {
+  grid-column: 1 / -1;
+}
+
+/* ---------- SMS ---------- */
+.smsHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sms {
+  background: var(--head-bg);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 13px;
+  line-height: 19px;
+  color: #374151;
+}
+
+/* ---------- Footer ---------- */
+.reason {
+  flex: 1 1 100%;
+}
+
+/* Phones: grey screen with each section on its own white card; full-width buttons, main action first. */
+@media (max-width: 759px) {
+  .body {
+    background: var(--bg);
+    gap: 16px;
+  }
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .footer {
+    flex-direction: column-reverse;
+  }
+  .footer > * {
+    width: 100%;
+  }
+  .reason {
+    order: 1; /* column-reverse: the highest order is drawn at the top */
+  }
+}

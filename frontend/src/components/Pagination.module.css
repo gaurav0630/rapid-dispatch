@@ -1,0 +1,37 @@
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.summary strong {
+  color: var(--text);
+}
+
+.nav {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* ".nav .x" outranks the global .btn. */
+.nav .number {
+  min-width: 40px;
+  padding: 0 10px;
+}
+.nav .current,
+.nav .current:hover:not(:disabled) {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+.gap {
+  min-width: 20px;
+  text-align: center;
+}
+.size {
+  width: 150px;
+}

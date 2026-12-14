@@ -1,22 +1,33 @@
-/* RapidDispatch theme, taken from the "Daily summary" design. Shared building blocks
-   (panel, chip, buttons, inputs, alert) live here; screen layouts live in CSS modules. */
+/* RapidDispatch theme, taken from the "RapidDispatch screens" design. Shared building blocks
+   (buttons, inputs, card, panel, chip, table, alert) live here; screen layouts live in CSS modules.
+   Phone layout: below 760px (the design's mobile screens are 390px wide). */
 :root {
   --bg: #f4f5f7;
   --surface: #ffffff;
   --text: #111827;
   --muted: #5b6472;
+  --faint: #8a929e;
   --border: #e3e6eb;
   --border-strong: #cdd2d9;
   --row-border: #eef0f3;
+  --head-bg: #f7f8fa;
   --track: #f1f2f4;
   --subtle: #eef1f5;
   --subtle-text: #3f4855;
   --brand: #c8102e;
   --brand-dark: #a50e26;
+  --brand-border: #f0a8b3;
+  --navy: #111827;
+  --navy-2: #1f2937;
   --link: #1d4ed8;
-  --success: #166534;
+  --success: #15803d;
+  --success-text: #166534;
+  --success-bg: #ecfdf3;
   --danger-bg: #fde8ea;
   --danger-text: #a50e26;
+  --error: #b42318;
+  --error-border: #d92d20;
+  --error-ring: #fee4e2;
   --warning-bg: #fff6e5;
   --warning-text: #8a5a00;
   --font-sans: var(--font-inter), system-ui, sans-serif;
@@ -41,7 +52,7 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.4;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -60,28 +71,40 @@ h1 {
 h2 {
   font-size: 15px;
 }
+h3 {
+  font-size: 13px;
+}
 
-/* ---------- Page frame ---------- */
-/* ---------- App shell: header on top, sidebar + page below ---------- */
+/* ---------- App shell: dark menu on the left, top bar + page on the right ---------- */
 .shell {
   display: flex;
   align-items: flex-start;
+  min-height: 100vh;
 }
 .shell-content {
   flex: 1;
   min-width: 0; /* lets wide tables scroll inside the page instead of widening it */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+/* Wide screens: an open side panel sits beside the page instead of covering it. */
+@media (min-width: 1200px) {
+  .shell:has(.drawer-open) .shell-content {
+    margin-right: 460px;
+  }
 }
 
 .page {
-  max-width: 1280px;
-  margin: 0 auto;
+  width: 100%;
   padding: 24px 28px 48px;
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
-.page-wide {
-  max-width: 1440px;
+.page-narrow {
+  max-width: 1280px;
+  margin: 0 auto;
 }
 .page-head {
   display: flex;
@@ -95,9 +118,20 @@ h2 {
 .page-head p {
   margin-top: 4px;
   color: var(--muted);
+  font-size: 14px;
 }
 
 /* ---------- Building blocks ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -107,6 +141,15 @@ h2 {
   flex-direction: column;
   gap: 14px;
   min-width: 0;
+}
+.panel-dark {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+.panel-dark .stat-label,
+.panel-dark .stat-note {
+  color: #c9ced6;
 }
 
 .chip {
@@ -119,13 +162,24 @@ h2 {
   font-weight: 600;
   line-height: 18px;
   white-space: nowrap;
-  background: var(--subtle);
-  color: var(--subtle-text);
+  background: var(--track);
+  color: #374151;
+}
+.chip-lg {
+  font-size: 13px;
+  padding: 6px 12px;
 }
 .dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+.square {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
   display: inline-block;
   flex: none;
 }
@@ -136,6 +190,9 @@ h2 {
 }
 .muted {
   color: var(--muted);
+}
+.faint {
+  color: var(--faint);
 }
 
 .stat-label {
@@ -152,8 +209,32 @@ h2 {
   color: var(--muted);
 }
 
+/* Key and value pairs, e.g. "Phone" over "+91 98480 22310". */
+.k {
+  font-size: 12px;
+  color: var(--muted);
+}
+.v {
+  font-size: 14px;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
 /* ---------- Forms ---------- */
 .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.field > label,
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+/* Filter labels: small and grey, above the control. */
+.filter-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -163,14 +244,20 @@ h2 {
 }
 input,
 textarea {
-  height: 40px;
+  height: 44px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 0 12px;
-  font: 14px var(--font-sans);
+  font: 15px var(--font-sans);
   color: var(--text);
   background: var(--surface);
   width: 100%;
+}
+input[type='radio'] {
+  width: auto;
+  height: auto;
+  margin: 0;
+  accent-color: var(--brand);
 }
 textarea {
   height: auto;
@@ -179,28 +266,45 @@ textarea {
 }
 input:focus,
 textarea:focus,
-button:focus-visible {
+button:focus-visible,
+a:focus-visible {
   outline: 2px solid #93c5fd;
   outline-offset: 1px;
 }
+.invalid {
+  border-color: var(--error-border);
+  box-shadow: 0 0 0 3px var(--error-ring);
+}
 .field-error {
-  color: var(--danger-text);
+  font-size: 12px;
+  color: var(--error);
 }
 
 /* ---------- Buttons ---------- */
 .btn {
-  height: 36px;
-  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
   border-radius: 8px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  font: 600 13px var(--font-sans);
+  font: 600 14px var(--font-sans);
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
 }
 .btn:hover:not(:disabled) {
-  background: var(--subtle);
+  background: #f7f8fa;
+}
+.btn-strong {
+  border-color: var(--border-strong);
+}
+.btn-outline {
+  border-color: var(--navy);
 }
 .btn-primary {
   background: var(--brand);
@@ -210,27 +314,98 @@ button:focus-visible {
 .btn-primary:hover:not(:disabled) {
   background: var(--brand-dark);
 }
-.btn-dark {
-  background: var(--text);
-  border-color: var(--text);
+.btn-dark,
+.btn[aria-pressed='true'] {
+  background: var(--navy);
+  border-color: var(--navy);
   color: #fff;
 }
-.btn-dark:hover:not(:disabled) {
-  background: #1f2937;
+.btn-dark:hover:not(:disabled),
+.btn[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--navy-2);
+}
+.btn-success {
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
+}
+.btn-success:hover:not(:disabled) {
+  background: var(--success-text);
+}
+.btn-danger {
+  border-color: var(--brand-border);
+  color: var(--danger-text);
 }
 .btn:disabled {
-  opacity: 0.55;
+  color: var(--faint);
   cursor: not-allowed;
+}
+.btn-primary:disabled,
+.btn-dark:disabled,
+.btn-success:disabled {
+  color: #fff;
+  opacity: 0.6;
+}
+
+.iconbtn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.iconbtn:hover {
+  background: #f7f8fa;
+}
+
+/* A button that looks like a link, e.g. a booking number that opens its panel. */
+.linkbtn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--link);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.linkbtn:hover {
+  color: #1e3a8a;
+}
+
+/* Horizontal strip that scrolls sideways on a phone (KPI cards, filter buttons). */
+.scroll-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 759px) {
+  .scroll-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 10px;
+    margin: 0 -16px;
+    padding: 0 16px 4px;
+  }
+  .scroll-row > * {
+    flex: 0 0 auto;
+  }
 }
 
 /* ---------- Alerts ---------- */
 .alert {
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   font-size: 13px;
-  background: var(--danger-bg);
-  color: var(--danger-text);
-  border: 1px solid #f5c2c9;
+  line-height: 19px;
+  background: #fef3f2;
+  color: #7a271a;
+  border: 1px solid #f7c1bc;
 }
 .alert ul {
   margin: 6px 0 0 18px;
@@ -239,6 +414,15 @@ button:focus-visible {
   background: var(--warning-bg);
   color: var(--warning-text);
   border-color: #f3d9a4;
+}
+/* The smaller alert inside a board card. */
+.alert-inline {
+  background: var(--danger-bg);
+  color: #7f1d1d;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 17px;
 }
 
 /* ---------- Skeleton loader ----------
@@ -271,7 +455,7 @@ button:focus-visible {
 /* ---------- Toasts (SweetAlert2, see lib/toast.ts) ----------
    Three classes beat SweetAlert2's own two-class selectors, whatever the load order. */
 .swal2-container.swal2-top-end {
-  top: 72px; /* below the app header */
+  top: 76px; /* below the top bar */
 }
 .swal2-popup.swal2-toast.rd-toast {
   width: 360px;
@@ -328,22 +512,32 @@ button:focus-visible {
 }
 
 /* ---------- Tables ---------- */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
 .table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 13px;
+  background: var(--surface);
 }
 .table th,
 .table td {
   text-align: left;
-  padding: 11px 8px;
+  padding: 11px 14px;
   border-bottom: 1px solid var(--row-border);
+  white-space: nowrap;
   vertical-align: middle;
 }
 .table thead th {
+  background: var(--head-bg);
   color: var(--muted);
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 12px;
 }
 .table tbody tr:last-child td,
 .table tbody tr:last-child th {
@@ -351,4 +545,45 @@ button:focus-visible {
 }
 .num {
   text-align: right !important;
+}
+/* Phones: the first column stays put while the rest scrolls sideways. */
+@media (max-width: 759px) {
+  .table-sticky tbody th,
+  .table-sticky thead th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-shadow: 1px 0 0 var(--border);
+  }
+  .table-sticky tbody th {
+    background: var(--surface);
+  }
+}
+/* "Swipe sideways to see every column  ›  ID column stays pinned", phones only. */
+.swipe-hint {
+  display: none;
+}
+@media (max-width: 759px) {
+  .swipe-hint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .swipe-hint > :last-child {
+    margin-left: auto;
+  }
+}
+
+/* Shown only on phones / only on larger screens. */
+@media (max-width: 759px) {
+  .desktop-only {
+    display: none !important;
+  }
+}
+@media (min-width: 760px) {
+  .mobile-only {
+    display: none !important;
+  }
 }

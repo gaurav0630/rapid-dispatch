@@ -1,0 +1,123 @@
+/* New booking panel (inside Drawer). */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- Priority cards ---------- */
+.priorities {
+  border: 0;
+}
+.priorities legend {
+  margin-bottom: 8px;
+}
+.priorityGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.priority {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+}
+.priority:has(input:focus-visible) {
+  outline: 2px solid #93c5fd;
+  outline-offset: 1px;
+}
+.priorityOn {
+  border: 2px solid var(--brand);
+  background: var(--danger-bg);
+  padding: 9px; /* keeps the size the same with the thicker border */
+}
+.priorityName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 16px;
+}
+.priorityHint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- Location ---------- */
+.location {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.locationHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+.coord {
+  font-size: 14px;
+}
+
+/* ---------- Nearest free ambulances ---------- */
+.nearby {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.unit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.unitPicked {
+  background: #f0faf3;
+  border-color: #bbe5c8;
+}
+.unitReg {
+  flex: 1;
+}
+.km {
+  font-size: 13px;
+}
+.kmPicked {
+  font-size: 13px;
+  font-weight: 600;
+}
+.pickNote {
+  font-size: 12px;
+  color: var(--success-text);
+  font-weight: 600;
+}
+
+/* Phones: the main action on its own full-width row, above Cancel and Create only. */
+@media (max-width: 759px) {
+  footer.footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .main {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+}

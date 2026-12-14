@@ -1,167 +1,248 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { type BookingStatus, type Priority, listAmbulances, listBookings } from '@/lib/api';
-import { STATUS_COLOR, STATUS_LABEL, formatDateTime } from '@/lib/labels';
+import { type Booking, type BookingStatus, type Priority, listAmbulances, listBookings } from '@/lib/api';
+import { PRIORITY_LABEL, STATUS_LABEL, formatRegistration, formatTime, shortId } from '@/lib/labels';
 import { usePolling } from '@/lib/usePolling';
+import { useBookingCreated } from './AppShell';
 import { BookingDetail } from './BookingDetail';
-import { PriorityChip, StatusChip, TypeChip } from './Chips';
+import { PriorityChip, StatusChip } from './Chips';
+import { ChevronRight } from './icons';
+import { Pagination } from './Pagination';
 import { Select } from './Select';
-import { PRIORITY_OPTIONS } from './selectOptions';
+import { TopBar } from './TopBar';
 import styles from './bookings.module.css';
 
 const POLL_MS = 5000;
-const PAGE_SIZE = 20;
+const PAGE_SIZES = [10, 25, 50] as const;
+// With a search term, this many bookings are loaded and searched in the browser:
+// the API has no text search yet.
+const SEARCH_LIMIT = 100;
 const STATUSES: BookingStatus[] = ['pending', 'assigned', 'en_route', 'arrived', 'completed', 'cancelled'];
-const PRIORITY_FILTER = [{ value: '' as const, label: 'All priorities' }, ...PRIORITY_OPTIONS];
+const STATUS_FILTER = [{ value: '' as const, label: 'All statuses' }, ...STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))];
+const PRIORITY_FILTER = [
+  { value: '' as const, label: 'All priorities' },
+  ...(['critical', 'high', 'normal'] as const).map((p) => ({ value: p, label: PRIORITY_LABEL[p] })),
+];
 
-export function BookingsView() {
-  const [statuses, setStatuses] = useState<BookingStatus[]>([]); // empty = all
+/** Patient name, phone digits or booking number ("RD-3F2A9C" or the start of the id). */
+function matches(b: Booking, term: string): boolean {
+  const t = term.trim().toLowerCase();
+  const digits = t.replace(/\D/g, '');
+  const id = t.replace(/^rd-?/, '');
+  return (
+    b.patientName.toLowerCase().includes(t) ||
+    (digits.length >= 3 && b.callerPhone.replace(/\D/g, '').includes(digits)) ||
+    (id.length >= 2 && b.id.toLowerCase().startsWith(id))
+  );
+}
+
+/** Reads ?q= (set by the top bar's search) and starts the screen with it. */
+export function BookingsRoute() {
+  const q = useSearchParams().get('q') ?? '';
+  return <BookingsView key={q} initialSearch={q} />;
+}
+
+function BookingsView({ initialSearch }: { initialSearch: string }) {
+  const [search, setSearch] = useState(initialSearch);
+  const [status, setStatus] = useState<BookingStatus | ''>('');
   const [priority, setPriority] = useState<Priority | ''>('');
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const query = { status: statuses, priority: priority ? [priority] : [], limit: PAGE_SIZE, offset: page * PAGE_SIZE };
-  const { data, error, refresh } = usePolling(
+  const searching = search.trim() !== '';
+  const query = {
+    status: status ? [status] : [],
+    priority: priority ? [priority] : [],
+    // Searching: load the first SEARCH_LIMIT and page through the matches here.
+    limit: searching ? SEARCH_LIMIT : pageSize,
+    offset: searching ? 0 : page * pageSize,
+  };
+  const { data, error, lastUpdated, refresh } = usePolling(
     async (signal) => {
       const [list, fleet] = await Promise.all([listBookings(query, signal), listAmbulances(signal)]);
-      return { ...list, callSigns: new Map(fleet.items.map((a) => [a.id, a.callSign])) };
+      return { ...list, ambulances: fleet.items };
     },
     POLL_MS,
     JSON.stringify(query),
   );
+  useBookingCreated(refresh);
 
-  function toggleStatus(status: BookingStatus) {
-    setStatuses((s) => (s.includes(status) ? s.filter((x) => x !== status) : [...s, status]));
+  const matched = data && searching ? data.items.filter((b) => matches(b, search)) : null;
+  const rows = matched ? matched.slice(page * pageSize, (page + 1) * pageSize) : (data?.items ?? []);
+  const total = matched ? matched.length : (data?.total ?? 0);
+  const ambulances = data?.ambulances ?? [];
+  const byId = new Map(ambulances.map((a) => [a.id, a]));
+
+  // Any filter change goes back to page 1.
+  const update = <T,>(setter: (v: T) => void) => (v: T) => {
+    setter(v);
     setPage(0);
-  }
+  };
+  const clearAll = () => {
+    setSearch('');
+    setStatus('');
+    setPriority('');
+    setPage(0);
+  };
 
-  const total = data?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const apiQuery = new URLSearchParams();
+  if (status) apiQuery.set('status', status);
+  if (priority) apiQuery.set('priority', priority);
+  apiQuery.set('limit', String(query.limit));
+  apiQuery.set('offset', String(query.offset));
+  const active = [
+    searching && { key: 'q', label: `Search: “${search.trim()}”`, clear: () => update(setSearch)('') },
+    status && { key: 'status', label: `Status: ${STATUS_LABEL[status]}`, clear: () => update(setStatus)('') },
+    priority && { key: 'priority', label: `Priority: ${PRIORITY_LABEL[priority]}`, clear: () => update(setPriority)('') },
+  ].filter((f) => f !== false && f !== '');
 
   return (
-    <main className="page page-wide">
-      <div className="page-head">
-        <div>
-          <h1>Bookings</h1>
-          <p>Every booking, critical first, then oldest first. Select a row to see its timeline.</p>
+    <>
+      <TopBar
+        title="Bookings"
+        subtitle={data ? `${total} booking${total === 1 ? '' : 's'}${priority ? ` · ${PRIORITY_LABEL[priority].toLowerCase()}` : ''}` : 'Loading…'}
+        lastUpdated={lastUpdated}
+        error={error}
+      />
+      <main className={`page ${styles.page}`}>
+        <div className="page-head desktop-only">
+          <div>
+            <h1>All bookings</h1>
+            <p>Every booking, including completed and cancelled trips. Critical first, then oldest first.</p>
+          </div>
         </div>
-        <label className="field">
-          Priority
-          <Select
-            className={styles.prioritySelect}
-            value={priority}
-            onChange={(p) => {
-              setPriority(p);
-              setPage(0);
-            }}
-            options={PRIORITY_FILTER}
-          />
-        </label>
-      </div>
 
-      <div className={styles.filters} role="group" aria-label="Filter by status">
-        <button
-          className={`${styles.filter} ${statuses.length === 0 ? styles.filterOn : ''}`}
-          onClick={() => {
-            setStatuses([]);
-            setPage(0);
-          }}
-        >
-          All statuses
-        </button>
-        {STATUSES.map((status) => (
-          <button
-            key={status}
-            className={`${styles.filter} ${statuses.includes(status) ? styles.filterOn : ''}`}
-            aria-pressed={statuses.includes(status)}
-            onClick={() => toggleStatus(status)}
-          >
-            <span className="dot" style={{ background: STATUS_COLOR[status] }} />
-            {STATUS_LABEL[status]}
+        <div className={styles.filters}>
+          <label className={`filter-field ${styles.search}`}>
+            <span className="desktop-only">Search</span>
+            <input
+              value={search}
+              onChange={(e) => update(setSearch)(e.target.value)}
+              placeholder="Patient name, phone or booking ID"
+              aria-label="Search bookings"
+            />
+          </label>
+          <label className={`filter-field ${styles.status}`}>
+            Status
+            <Select value={status} onChange={update(setStatus)} options={STATUS_FILTER} />
+          </label>
+          <label className={`filter-field ${styles.priority}`}>
+            Priority
+            <Select value={priority} onChange={update(setPriority)} options={PRIORITY_FILTER} />
+          </label>
+          <button type="button" className="btn desktop-only" onClick={clearAll}>
+            Clear filters
           </button>
-        ))}
-      </div>
-
-      {error && (
-        <div role="alert" className="alert">
-          <strong>Could not load bookings: {error}</strong> Retrying every {POLL_MS / 1000} s.
         </div>
-      )}
 
-      <section className="panel" style={{ padding: '8px 12px' }}>
-        {data === null ? (
-          !error && <p className={styles.state}>Loading…</p>
-        ) : data.items.length === 0 ? (
-          <p className={styles.state}>No bookings match these filters.</p>
-        ) : (
-          <div className={styles.tableWrap}>
-            <table className={`table ${styles.table}`}>
-              <thead>
-                <tr>
-                  <th scope="col">Created</th>
-                  <th scope="col">Patient</th>
-                  <th scope="col">Pickup</th>
-                  <th scope="col">Priority</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Ambulance</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((b) => (
-                  <tr
-                    key={b.id}
-                    className={b.id === selectedId ? styles.selected : undefined}
-                    onClick={() => setSelectedId(b.id)}
-                  >
-                    <td className="mono">{formatDateTime(b.createdAt)}</td>
-                    <td>
-                      {/* A real button, so keyboard users can open the detail too. */}
-                      <button className={styles.rowLink} onClick={() => setSelectedId(b.id)}>
-                        {b.patientName}
-                      </button>
-                    </td>
-                    <td className={styles.address}>{b.pickupAddress}</td>
-                    <td>
-                      <PriorityChip priority={b.priority} />
-                    </td>
-                    <td>
-                      <StatusChip status={b.status} />
-                    </td>
-                    <td>
-                      <TypeChip type={b.requestedType} />
-                    </td>
-                    <td className="mono">{b.ambulanceId ? (data.callSigns.get(b.ambulanceId) ?? '–') : '–'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {active.length > 0 && (
+          <div className={styles.active}>
+            <span className="desktop-only">Active filters:</span>
+            {active.map((f) => (
+              <button key={f.key} type="button" className={`chip ${styles.activeChip}`} onClick={f.clear} aria-label={`Remove ${f.label}`}>
+                {f.label} <span aria-hidden="true">×</span>
+              </button>
+            ))}
+            <span className="mono desktop-only">GET /bookings?{apiQuery.toString()}</span>
+            <button type="button" className="linkbtn mobile-only" onClick={clearAll}>
+              Clear all
+            </button>
           </div>
         )}
 
-        <footer className={styles.pager}>
-          <span className="muted">
-            {total === 0 ? '0 bookings' : `${page * PAGE_SIZE + 1}–${Math.min(total, (page + 1) * PAGE_SIZE)} of ${total}`}
-          </span>
-          <button className="btn" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-            Previous
-          </button>
-          <button className="btn" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)}>
-            Next
-          </button>
-        </footer>
-      </section>
+        {error && (
+          <div role="alert" className="alert">
+            <strong>Could not load bookings: {error}</strong> Retrying every {POLL_MS / 1000} s.
+          </div>
+        )}
+        {searching && data && data.total > SEARCH_LIMIT && (
+          <p className="stat-note">
+            Searching the first {SEARCH_LIMIT} of {data.total} bookings. Add a status or priority filter to narrow it down.
+          </p>
+        )}
+
+        <div className="swipe-hint">
+          <span>Swipe sideways to see every column</span>
+          <ChevronRight size={14} />
+          <span>ID column stays pinned</span>
+        </div>
+
+        <div className="table-wrap">
+          {data === null ? (
+            !error && <p className={styles.state}>Loading…</p>
+          ) : rows.length === 0 ? (
+            <p className={styles.state}>No bookings match these filters.</p>
+          ) : (
+            <table className="table table-sticky" style={{ minWidth: 980 }}>
+              <thead>
+                <tr>
+                  <th scope="col" style={{ width: '11%' }}>Booking</th>
+                  <th scope="col" style={{ width: '16%' }}>Patient</th>
+                  <th scope="col" style={{ width: '9%' }}>Priority</th>
+                  <th scope="col" style={{ width: '12%' }}>Status</th>
+                  <th scope="col" style={{ width: '22%' }}>Pickup</th>
+                  <th scope="col" style={{ width: '14%' }}>Ambulance</th>
+                  <th scope="col" style={{ width: '8%' }}>Created</th>
+                  <th scope="col" className="num" style={{ width: '8%' }}>Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((b) => {
+                  const ambulance = b.ambulanceId ? byId.get(b.ambulanceId) : undefined;
+                  return (
+                    <tr key={b.id} className={b.id === selectedId ? styles.selected : undefined}>
+                      <th scope="row" style={{ fontWeight: 500 }}>
+                        {/* A real button, so keyboard users can open the detail too. */}
+                        <button type="button" className="linkbtn mono" onClick={() => setSelectedId(b.id)}>
+                          {shortId(b.id)}
+                        </button>
+                      </th>
+                      <td>{b.patientName}</td>
+                      <td>
+                        <PriorityChip priority={b.priority} />
+                      </td>
+                      <td>
+                        <StatusChip status={b.status} />
+                      </td>
+                      <td className={styles.address}>{b.pickupAddress}</td>
+                      {ambulance ? (
+                        <td className="mono">{formatRegistration(ambulance.registrationNumber)}</td>
+                      ) : (
+                        <td className="faint">{b.status === 'cancelled' ? 'None sent' : 'Not assigned'}</td>
+                      )}
+                      <td className="mono">{formatTime(b.createdAt)}</td>
+                      <td className="mono num">{formatTime(b.updatedAt)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onChange={setPage}
+          noun="bookings"
+          pageSizes={PAGE_SIZES}
+          onPageSizeChange={update(setPageSize)}
+        />
+      </main>
 
       {selectedId && (
         <BookingDetail
           key={selectedId}
           id={selectedId}
-          callSigns={data?.callSigns ?? new Map()}
+          ambulances={ambulances}
           onClose={() => setSelectedId(null)}
           onChanged={refresh}
         />
       )}
-    </main>
+    </>
   );
 }
