@@ -33,13 +33,6 @@
   background: #1f2937;
 }
 
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 20px;
-  align-items: start;
-}
-
 .state {
   padding: 32px 8px;
   text-align: center;
@@ -90,17 +83,7 @@
 }
 
 /* ---------- Detail panel ---------- */
-.detail {
-  width: 380px;
-  position: sticky;
-  top: 16px;
-}
 
-.detailHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 
 .chips {
   display: flex;
@@ -157,14 +140,4 @@
   gap: 10px;
   border-top: 1px solid var(--row-border);
   padding-top: 14px;
-}
-
-@media (max-width: 1100px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-  .detail {
-    width: auto;
-    position: static;
-  }
 }

@@ -62,6 +62,16 @@ h2 {
 }
 
 /* ---------- Page frame ---------- */
+/* ---------- App shell: header on top, sidebar + page below ---------- */
+.shell {
+  display: flex;
+  align-items: flex-start;
+}
+.shell-content {
+  flex: 1;
+  min-width: 0; /* lets wide tables scroll inside the page instead of widening it */
+}
+
 .page {
   max-width: 1280px;
   margin: 0 auto;
@@ -229,6 +239,65 @@ button:focus-visible {
   background: var(--warning-bg);
   color: var(--warning-text);
   border-color: #f3d9a4;
+}
+
+/* ---------- Toasts (SweetAlert2, see lib/toast.ts) ----------
+   Three classes beat SweetAlert2's own two-class selectors, whatever the load order. */
+.swal2-container.swal2-top-end {
+  top: 72px; /* below the app header */
+}
+.swal2-popup.swal2-toast.rd-toast {
+  width: 360px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--brand);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+  box-shadow: 0 8px 24px rgb(17 24 39 / 0.12);
+  overflow: hidden; /* clips the timer bar to the rounded corners */
+}
+.swal2-popup.swal2-toast.rd-toast.swal2-icon-success {
+  border-left-color: var(--success);
+}
+.swal2-popup.swal2-toast .rd-toast-title {
+  margin: 0 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.swal2-popup.swal2-toast .rd-toast-text {
+  margin: 2px 0 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: left;
+}
+/* The bar along the bottom that empties over the 3 s. */
+.swal2-popup.swal2-toast.rd-toast .swal2-timer-progress-bar {
+  height: 3px;
+  background: var(--brand);
+}
+.swal2-popup.swal2-toast.rd-toast.swal2-icon-success .swal2-timer-progress-bar {
+  background: var(--success);
+}
+/* Icons in the theme's red and green instead of SweetAlert2's defaults. */
+.swal2-popup.swal2-toast.rd-toast .swal2-icon.swal2-error {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.swal2-popup.swal2-toast.rd-toast .swal2-icon.swal2-error [class^='swal2-x-mark-line'] {
+  background-color: var(--brand);
+}
+.swal2-popup.swal2-toast.rd-toast .swal2-icon.swal2-success {
+  border-color: var(--success);
+  color: var(--success);
+}
+.swal2-popup.swal2-toast.rd-toast .swal2-icon.swal2-success [class^='swal2-success-line'] {
+  background-color: var(--success);
+}
+.swal2-popup.swal2-toast.rd-toast .swal2-icon.swal2-success .swal2-success-ring {
+  border-color: rgb(22 101 52 / 0.3);
 }
 
 /* ---------- Tables ---------- */

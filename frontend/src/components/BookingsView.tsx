@@ -89,81 +89,79 @@ export function BookingsView() {
         </div>
       )}
 
-      <div className={styles.layout}>
-        <section className="panel" style={{ padding: '8px 12px' }}>
-          {data === null ? (
-            !error && <p className={styles.state}>Loading…</p>
-          ) : data.items.length === 0 ? (
-            <p className={styles.state}>No bookings match these filters.</p>
-          ) : (
-            <div className={styles.tableWrap}>
-              <table className={`table ${styles.table}`}>
-                <thead>
-                  <tr>
-                    <th scope="col">Created</th>
-                    <th scope="col">Patient</th>
-                    <th scope="col">Pickup</th>
-                    <th scope="col">Priority</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Ambulance</th>
+      <section className="panel" style={{ padding: '8px 12px' }}>
+        {data === null ? (
+          !error && <p className={styles.state}>Loading…</p>
+        ) : data.items.length === 0 ? (
+          <p className={styles.state}>No bookings match these filters.</p>
+        ) : (
+          <div className={styles.tableWrap}>
+            <table className={`table ${styles.table}`}>
+              <thead>
+                <tr>
+                  <th scope="col">Created</th>
+                  <th scope="col">Patient</th>
+                  <th scope="col">Pickup</th>
+                  <th scope="col">Priority</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Ambulance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((b) => (
+                  <tr
+                    key={b.id}
+                    className={b.id === selectedId ? styles.selected : undefined}
+                    onClick={() => setSelectedId(b.id)}
+                  >
+                    <td className="mono">{formatDateTime(b.createdAt)}</td>
+                    <td>
+                      {/* A real button, so keyboard users can open the detail too. */}
+                      <button className={styles.rowLink} onClick={() => setSelectedId(b.id)}>
+                        {b.patientName}
+                      </button>
+                    </td>
+                    <td className={styles.address}>{b.pickupAddress}</td>
+                    <td>
+                      <PriorityChip priority={b.priority} />
+                    </td>
+                    <td>
+                      <StatusChip status={b.status} />
+                    </td>
+                    <td>
+                      <TypeChip type={b.requestedType} />
+                    </td>
+                    <td className="mono">{b.ambulanceId ? (data.callSigns.get(b.ambulanceId) ?? '–') : '–'}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((b) => (
-                    <tr
-                      key={b.id}
-                      className={b.id === selectedId ? styles.selected : undefined}
-                      onClick={() => setSelectedId(b.id)}
-                    >
-                      <td className="mono">{formatDateTime(b.createdAt)}</td>
-                      <td>
-                        {/* A real button, so keyboard users can open the detail too. */}
-                        <button className={styles.rowLink} onClick={() => setSelectedId(b.id)}>
-                          {b.patientName}
-                        </button>
-                      </td>
-                      <td className={styles.address}>{b.pickupAddress}</td>
-                      <td>
-                        <PriorityChip priority={b.priority} />
-                      </td>
-                      <td>
-                        <StatusChip status={b.status} />
-                      </td>
-                      <td>
-                        <TypeChip type={b.requestedType} />
-                      </td>
-                      <td className="mono">{b.ambulanceId ? (data.callSigns.get(b.ambulanceId) ?? '–') : '–'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <footer className={styles.pager}>
-            <span className="muted">
-              {total === 0 ? '0 bookings' : `${page * PAGE_SIZE + 1}–${Math.min(total, (page + 1) * PAGE_SIZE)} of ${total}`}
-            </span>
-            <button className="btn" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-              Previous
-            </button>
-            <button className="btn" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)}>
-              Next
-            </button>
-          </footer>
-        </section>
-
-        {selectedId && (
-          <BookingDetail
-            key={selectedId}
-            id={selectedId}
-            callSigns={data?.callSigns ?? new Map()}
-            onClose={() => setSelectedId(null)}
-            onChanged={refresh}
-          />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+
+        <footer className={styles.pager}>
+          <span className="muted">
+            {total === 0 ? '0 bookings' : `${page * PAGE_SIZE + 1}–${Math.min(total, (page + 1) * PAGE_SIZE)} of ${total}`}
+          </span>
+          <button className="btn" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+            Previous
+          </button>
+          <button className="btn" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)}>
+            Next
+          </button>
+        </footer>
+      </section>
+
+      {selectedId && (
+        <BookingDetail
+          key={selectedId}
+          id={selectedId}
+          callSigns={data?.callSigns ?? new Map()}
+          onClose={() => setSelectedId(null)}
+          onChanged={refresh}
+        />
+      )}
     </main>
   );
 }

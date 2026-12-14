@@ -1,20 +1,7 @@
-'use client';
-
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import styles from './AppHeader.module.css';
 
-const NAV = [
-  { href: '/', label: 'Board' },
-  { href: '/bookings', label: 'Bookings' },
-  { href: '/fleet', label: 'Fleet' },
-  { href: '/summary', label: 'Summary' },
-] as const;
-
 export function AppHeader() {
-  const pathname = usePathname();
-  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
-
   return (
     <header className={styles.header}>
       <Link href="/" className={styles.brand}>
@@ -26,19 +13,6 @@ export function AppHeader() {
         <span className={styles.brandName}>RapidDispatch</span>
       </Link>
       <span className="chip">Hyderabad</span>
-
-      <nav className={styles.nav} aria-label="Main">
-        {NAV.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={`${styles.navLink} ${isActive(item.href) ? styles.active : ''}`}
-            aria-current={isActive(item.href) ? 'page' : undefined}
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
 
       {/* No sign-in exists yet, so the avatar is a fixed "dispatcher" badge. */}
       <span className={styles.avatar} title="Dispatcher">

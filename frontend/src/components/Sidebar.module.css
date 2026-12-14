@@ -1,0 +1,85 @@
+.sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  width: 220px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 12px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  transition: width 0.18s ease;
+  overflow: hidden;
+}
+
+.collapsed {
+  width: 68px;
+}
+
+.list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.link,
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #374151;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.link svg,
+.toggle svg {
+  flex-shrink: 0;
+}
+.link:hover,
+.toggle:hover {
+  background: var(--subtle);
+  color: var(--text);
+}
+
+.active {
+  background: var(--subtle);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+.active svg {
+  color: var(--brand);
+}
+
+.toggle {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+
+.collapsed .label {
+  display: none;
+}
+
+/* Narrow screens: always icons only, and no toggle. */
+@media (max-width: 720px) {
+  .sidebar {
+    width: 68px;
+  }
+  .label,
+  .toggle {
+    display: none;
+  }
+}

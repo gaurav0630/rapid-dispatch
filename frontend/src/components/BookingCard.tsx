@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { type ApiError, type Booking, assignBooking, toApiError, updateStatus } from '@/lib/api';
+import { type Booking, assignBooking, toApiError, updateStatus } from '@/lib/api';
 import { NEXT_STATUS, minutesSince } from '@/lib/board';
 import { STATUS_LABEL, formatEta } from '@/lib/labels';
+import { toastError, toastSuccess } from '@/lib/toast';
 import { PriorityChip, TypeChip } from './Chips';
-import { ErrorMessage } from './ErrorMessage';
 import styles from './board.module.css';
 
 type Props = {
@@ -17,21 +17,31 @@ type Props = {
 
 export function BookingCard({ booking, ambulanceCallSign, now, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
 
-  // Runs one button action. On success, refresh at once instead of waiting for the next poll.
-  // On failure, the error stays on this card until the next click.
-  async function run(action: () => Promise<unknown>) {
+  // Runs one button action and reports it in a toast. On success, refresh at once
+  // instead of waiting for the next poll.
+  async function run(action: () => Promise<{ title: string; text?: string }>) {
     setBusy(true);
-    setError(null);
     try {
-      await action();
+      const { title, text } = await action();
+      toastSuccess(title, text);
       await onChanged();
     } catch (err) {
-      setError(toApiError(err));
+      toastError(toApiError(err));
     } finally {
       setBusy(false);
     }
+  }
+
+  async function assign() {
+    const assigned = await assignBooking(booking.id);
+    // The server's history note names the unit and the ETA, e.g. "Auto-assigned HYD-ALS-04, … (2.1 km, ETA 9 min)".
+    return { title: `Ambulance assigned to ${booking.patientName}`, text: assigned.history.at(-1)?.note ?? undefined };
+  }
+
+  async function advance(status: NonNullable<typeof next>) {
+    await updateStatus(booking.id, status);
+    return { title: `Marked ${STATUS_LABEL[status].toLowerCase()}`, text: booking.patientName };
   }
 
   const next = NEXT_STATUS[booking.status];
@@ -70,19 +80,18 @@ export function BookingCard({ booking, ambulanceCallSign, now, onChanged }: Prop
       {(booking.status === 'pending' || next) && (
         <div className={styles.actions}>
           {booking.status === 'pending' && (
-            <button className="btn btn-primary" disabled={busy} onClick={() => run(() => assignBooking(booking.id))}>
+            <button className="btn btn-primary" disabled={busy} onClick={() => run(assign)}>
               {busy ? 'Assigning…' : 'Assign nearest'}
             </button>
           )}
           {next && (
-            <button className="btn btn-dark" disabled={busy} onClick={() => run(() => updateStatus(booking.id, next))}>
+            <button className="btn btn-dark" disabled={busy} onClick={() => run(() => advance(next))}>
               {busy ? 'Saving…' : `Mark ${STATUS_LABEL[next].toLowerCase()}`}
             </button>
           )}
         </div>
       )}
 
-      {error && <ErrorMessage error={error} />}
     </article>
   );
 }

@@ -1,16 +1,17 @@
 'use client';
 
 import { type FormEvent, useState } from 'react';
-import { type ApiError, getBooking, toApiError, updateStatus } from '@/lib/api';
+import { getBooking, toApiError, updateStatus } from '@/lib/api';
 import { STATUS_COLOR, STATUS_LABEL, formatDateTime, formatEta } from '@/lib/labels';
+import { toastError, toastSuccess } from '@/lib/toast';
 import { usePolling } from '@/lib/usePolling';
 import { PriorityChip, StatusChip, TypeChip } from './Chips';
-import { ErrorMessage } from './ErrorMessage';
+import { Drawer } from './Drawer';
 import styles from './bookings.module.css';
 
 const POLL_MS = 5000;
 // Mirrors the backend's CANCELLABLE list only to decide whether to SHOW the form.
-// The API still decides: a stale screen gets a 409, shown below the form.
+// The API still decides: a stale screen gets a 409, shown in a toast.
 const CANCELLABLE = new Set(['pending', 'assigned', 'en_route']);
 
 type Props = {
@@ -24,32 +25,24 @@ export function BookingDetail({ id, callSigns, onClose, onChanged }: Props) {
   const { data: booking, error, refresh } = usePolling((signal) => getBooking(id, signal), POLL_MS, id);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [cancelError, setCancelError] = useState<ApiError | null>(null);
 
   async function cancel(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setCancelError(null);
     try {
       await updateStatus(id, 'cancelled', reason);
       setReason('');
+      toastSuccess('Booking cancelled', reason);
       await Promise.all([refresh(), onChanged()]);
     } catch (err) {
-      setCancelError(toApiError(err));
+      toastError(toApiError(err));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <aside className={`panel ${styles.detail}`} aria-label="Booking detail">
-      <div className={styles.detailHead}>
-        <h2>Booking</h2>
-        <button className="btn" onClick={onClose} aria-label="Close detail">
-          Close
-        </button>
-      </div>
-
+    <Drawer title="Booking" onClose={onClose}>
       {error && <div role="alert" className="alert">{error}</div>}
       {!booking ? (
         !error && <p className="muted">Loading…</p>
@@ -116,11 +109,10 @@ export function BookingDetail({ id, callSigns, onClose, onChanged }: Props) {
               <button type="submit" className="btn" disabled={busy}>
                 {busy ? 'Cancelling…' : 'Cancel booking'}
               </button>
-              {cancelError && <ErrorMessage error={cancelError} />}
             </form>
           )}
         </>
       )}
-    </aside>
+    </Drawer>
   );
 }

@@ -160,7 +160,7 @@ export function createBooking(input: NewBooking) {
 
 /** Empty body = the server picks the best free ambulance. */
 export function assignBooking(id: string) {
-  return request<Booking>(`/bookings/${id}/assign`, { method: 'POST', body: '{}' });
+  return request<BookingWithHistory>(`/bookings/${id}/assign`, { method: 'POST', body: '{}' });
 }
 
 export function updateStatus(id: string, status: BookingStatus, note?: string) {

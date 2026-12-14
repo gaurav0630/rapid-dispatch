@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import { AppHeader } from '@/components/AppHeader';
+import { Sidebar } from '@/components/Sidebar';
+// SweetAlert2's base styles first, so the toast theme in globals.css overrides them.
+import 'sweetalert2/dist/sweetalert2.min.css';
 import './globals.css';
 
 // next/font downloads the fonts at build time and serves them from this app (no new library).
@@ -17,7 +20,11 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body>
         <AppHeader />
-        {children}
+        {/* Sidebar on the left, the page on the right. Each page renders its own <main>. */}
+        <div className="shell">
+          <Sidebar />
+          <div className="shell-content">{children}</div>
+        </div>
       </body>
     </html>
   );

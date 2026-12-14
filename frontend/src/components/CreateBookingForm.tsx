@@ -2,7 +2,7 @@
 
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { type AmbulanceType, type ApiError, type NewBooking, type Priority, createBooking, toApiError } from '@/lib/api';
-import { ErrorMessage } from './ErrorMessage';
+import { toastError, toastSuccess } from '@/lib/toast';
 import { Select } from './Select';
 import { AMBULANCE_TYPE_OPTIONS, PRIORITY_OPTIONS } from './selectOptions';
 import styles from './board.module.css';
@@ -66,11 +66,15 @@ export function CreateBookingForm({ onCreated }: { onCreated: () => Promise<void
         requestedType: form.requestedType,
         ...(form.notes.trim() && { notes: form.notes }),
       };
-      await createBooking(input);
+      const created = await createBooking(input);
       setForm(EMPTY);
+      toastSuccess('Booking created', `${created.patientName}, ${created.pickupAddress}`);
       await onCreated();
     } catch (err) {
-      setError(toApiError(err));
+      // The toast says what went wrong; field errors also stay under their inputs until the next submit.
+      const apiError = toApiError(err);
+      setError(apiError);
+      toastError(apiError);
     } finally {
       setBusy(false);
     }
@@ -123,7 +127,6 @@ export function CreateBookingForm({ onCreated }: { onCreated: () => Promise<void
       <button type="submit" className="btn btn-primary" disabled={busy}>
         {busy ? 'Creating…' : 'Create booking'}
       </button>
-      {error && <ErrorMessage error={error} />}
     </form>
   );
 }
