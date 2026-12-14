@@ -18,6 +18,8 @@ type Props<V extends string> = {
   /** Only needed when no <label> wraps the Select. */
   'aria-label'?: string;
   className?: string;
+  /** Where the list opens. 'top' for selects near the bottom of the page, e.g. a table footer. */
+  placement?: 'bottom' | 'top';
 };
 
 /**
@@ -28,7 +30,15 @@ type Props<V extends string> = {
  *   typing a letter jumps to the next option starting with it
  * It is controlled: the parent owns `value`, exactly like a native select's value/onChange.
  */
-export function Select<V extends string>({ value, onChange, options, disabled, className, ...aria }: Props<V>) {
+export function Select<V extends string>({
+  value,
+  onChange,
+  options,
+  disabled,
+  className,
+  placement = 'bottom',
+  ...aria
+}: Props<V>) {
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -139,7 +149,7 @@ export function Select<V extends string>({ value, onChange, options, disabled, c
           id={`${id}-list`}
           role="listbox"
           tabIndex={-1}
-          className={styles.list}
+          className={`${styles.list} ${placement === 'top' ? styles.listUp : ''}`}
           aria-activedescendant={`${id}-opt-${active}`}
           onKeyDown={onListKeyDown}
         >

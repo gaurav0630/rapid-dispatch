@@ -68,6 +68,11 @@
   outline: none;
 }
 
+.listUp {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
 .option {
   display: flex;
   align-items: center;

@@ -170,7 +170,8 @@ function BookingsView({ initialSearch }: { initialSearch: string }) {
           <span>ID column stays pinned</span>
         </div>
 
-        <div className="table-wrap">
+        <div className="table-card">
+          <div className="table-card-scroll">
           {data === null ? (
             !error && <p className={styles.state}>Loading…</p>
           ) : rows.length === 0 ? (
@@ -224,17 +225,23 @@ function BookingsView({ initialSearch }: { initialSearch: string }) {
               </tbody>
             </table>
           )}
-        </div>
+          </div>
 
-        <Pagination
-          page={page}
-          pageSize={pageSize}
-          total={total}
-          onChange={setPage}
-          noun="bookings"
-          pageSizes={PAGE_SIZES}
-          onPageSizeChange={update(setPageSize)}
-        />
+          {/* Pagination is the table's footer: inside the card, outside the sideways scroll. */}
+          {rows.length > 0 && (
+            <div className="table-card-footer">
+              <Pagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onChange={setPage}
+                noun="bookings"
+                pageSizes={PAGE_SIZES}
+                onPageSizeChange={update(setPageSize)}
+              />
+            </div>
+          )}
+        </div>
       </main>
 
       {selectedId && (

@@ -62,6 +62,7 @@ export function Pagination({ page, pageSize, total, onChange, noun = 'items', pa
           <div className={`${styles.size} desktop-only`}>
             <Select
               aria-label="Rows per page"
+              placement="top" // in the table footer: opening downward would run off the page
               value={String(pageSize)}
               onChange={(v) => onPageSizeChange(Number(v))}
               options={pageSizes.map((n) => ({ value: String(n), label: `${n} per page` }))}

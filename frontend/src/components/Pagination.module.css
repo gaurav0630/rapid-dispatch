@@ -17,10 +17,17 @@
   align-items: center;
   flex-wrap: wrap;
 }
-/* ".nav .x" outranks the global .btn. */
+/* Compact footer controls: half the size of the global 44px .btn and select.
+   ".nav .x" outranks the global .btn. */
+.nav :global(.btn) {
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
 .nav .number {
-  min-width: 40px;
-  padding: 0 10px;
+  min-width: 22px;
+  padding: 0 5px;
 }
 .nav .current,
 .nav .current:hover:not(:disabled) {
@@ -33,5 +40,29 @@
   text-align: center;
 }
 .size {
-  width: 150px;
+  width: 118px;
+}
+.size button {
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+/* The open list matches the compact trigger. */
+.size [role='listbox'] {
+  padding: 3px;
+  border-radius: 6px;
+}
+.size [role='option'] {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* Phones: keep a finger-sized target for Previous / Next (the only controls shown there). */
+@media (max-width: 759px) {
+  .nav :global(.btn) {
+    min-height: 32px;
+    padding: 0 12px;
+  }
 }
