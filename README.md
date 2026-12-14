@@ -2,8 +2,6 @@
 
 Ambulance booking and dispatch app for one city (Hyderabad). Backend API (Node.js + Express + TypeScript + PostgreSQL) and a dispatcher web page (Next.js + TypeScript).
 
-> Work in progress. This README gets filled in as features land.
-
 ## Project layout
 
 ```
@@ -49,7 +47,51 @@ docker compose logs -f consumer                            # one line per SMS
 
 Without Docker for the app: `docker compose up -d localstack`, then `QUEUE_DRIVER=sqs npm run dev` and `QUEUE_DRIVER=sqs npm run consumer` in `backend/`.
 
+### Tests and checks
+
+```bash
+docker compose up -d db                       # the API tests run against a real Postgres
+cd backend && npm run typecheck && npm test   # Vitest: domain rules, routes, locking, queue, SMS
+cd frontend && npx tsc --noEmit && npm run lint && npm run build
+```
+
+The backend tests apply the migrations themselves and clean up the rows they create. The frontend has no unit tests yet (see Known gaps).
+
 ## Design choices
+
+### Data model and booking states
+
+Three tables: `ambulances`, `bookings`, and `booking_status_history` (one row per status change, with an optional note, e.g. the cancel reason or "Auto-assigned HYD-ALS-02, nearest free ALS (2.1 km, ETA 9 min)"). Status, priority and ambulance type are Postgres enums, so a bad value can't be stored.
+
+A booking moves `pending → assigned → en_route → arrived → completed`, one step at a time. It can be `cancelled` only before the ambulance reaches the patient (`pending`, `assigned`, `en_route`); after that the crew is treating someone, so the trip must be completed instead. The rules live in one pure module (`backend/src/domain/bookingStatus.ts`) with unit tests, and the API answers `409` for a move that isn't allowed. The UI shows friendlier names (`pending` = "Requested", `arrived` = "At pickup", `high` = "Urgent") without changing the API values.
+
+### Assigning an ambulance safely
+
+Two dispatchers can click "Assign" at the same moment, so assignment runs in one transaction:
+
+1. lock the booking row (`SELECT … FOR UPDATE`) and check it is still `pending`;
+2. lock the ambulances: the chosen one for a manual pick, or every on-duty unit **in id order** for an automatic pick, so concurrent requests queue instead of deadlocking;
+3. pick, write the booking and its history row, commit, then publish the event.
+
+As a last line of defence, a **partial unique index** (`bookings_one_active_per_ambulance`, on `ambulance_id` where the status is active) makes it impossible for one ambulance to hold two active bookings, whatever the code does. The loser of a race gets a `409`, and the UI offers "Retry with next nearest".
+
+**Which ambulance:** only free units with a known location count. A critical booking (or one asking for ALS) gets the nearest free ALS, even if a BLS is closer; otherwise the nearest free unit. If no ALS is free, a critical patient gets a BLS rather than waiting. Distance is straight-line (haversine), which is enough to rank a dozen units in one city. This is a pure function (`backend/src/domain/dispatch.ts`) with its own tests.
+
+### API shape
+
+- **Validation** with zod on every body and query. Strict objects, so an unknown field (e.g. a client sending `status` on create) is a `400`, not silently ignored. Pickups must be inside a box around Hyderabad, which catches swapped lat/lng.
+- **One error format** from a central handler: `{ "error": { "code", "message", "details"? } }`, with field-level `details` for `400`s, which the UI shows under each input.
+- **List order:** critical first, then oldest first, so the most urgent and longest-waiting caller is always at the top.
+- **Daily summary** (`GET /summary/daily?date=`): bookings per status, average time from requested to at pickup (overall and per priority), ALS share of critical trips, and bookings per hour, all computed in the Asia/Kolkata day.
+- **Swagger UI** at `/docs` from a hand-written OpenAPI spec.
+- **Dependency injection:** `createApp({ pool, queue })`, so tests can pass a real database and an in-memory queue.
+
+### Frontend
+
+- **Polling, not WebSockets:** the board refreshes every 3 s (other screens every 5–30 s) with a `setTimeout` chain, so a slow API never gets overlapping requests. A failed poll keeps the last data and shows a "Live updates paused" banner instead of a blank page.
+- **The API stays the source of truth:** the UI doesn't repeat validation rules. It shows the API's `400`/`409` answers inline and in a toast.
+- **Responsive from one set of components:** the design was made for desktop and a 390 px phone. Below 760 px the menu slides in, the board columns stack and fold, side panels go full screen, and wide tables scroll sideways with the ID column pinned.
+- **No UI library:** plain CSS modules and a few small components (themed dropdown, drawer, drawn city map). The only added package is SweetAlert2, for toasts.
 
 ### Notifications queue
 
@@ -81,11 +123,37 @@ When an ambulance is assigned, the booking stores `pickupDistanceKm`, `etaMinute
 
 `etaAt` is the assignment time (`now()` in the same transaction) plus `etaMinutes`. If the chosen ambulance has never reported a location (possible only with a manual pick), the booking is still assigned, the three fields stay `null`, and the history note says "location unknown, no ETA".
 
-## Known gaps / what I'd do next
-- **ETA:** use a routing API with live traffic, and re-estimate from the ambulance's GPS while it is en route instead of quoting once.
+## Known gaps
 
-- **Notifications:** add a transactional outbox (see above), and a dead-letter queue so a message that keeps failing stops being retried forever. Also store each processed event id in the consumer, so a redelivered SQS message doesn't send a second SMS.
+- **No sign-in or roles.** Anyone who can reach the API can dispatch. The UI shows a fixed "Dispatcher" badge.
+- **No "To hospital" step or destination hospital.** The design has both; the API stops at `arrived → completed` and stores no hospital, so the board has four columns.
+- **No human booking numbers.** The UI shows `RD-` plus the first 6 characters of the UUID.
+- **Search is in the browser.** `GET /bookings` has no text search or date filter, so the Bookings screen loads up to 100 matching bookings and searches those.
+- **The New booking preview copies backend rules.** The "nearest free ambulances" list and its ETA mirror the dispatch and ETA rules in the frontend; the API still decides at assignment.
+- **Sent SMS aren't stored.** The booking panel rebuilds the message from the same template the backend uses.
+- **ETA is a straight-line estimate**, quoted once at assignment (see above).
+- **Notifications can be lost** if publishing fails after commit (no outbox yet), and a redelivered SQS message can send a second SMS.
+- **Ambulance locations are seed data.** There is no endpoint for crews to report GPS.
+- **No frontend unit tests.** Pure helpers such as `pageItems` and `previewDispatch` would be the first to cover.
+- **Polling** costs a request every few seconds per open screen; fine for one control room, wasteful at scale.
+
+## Next steps
+
+1. **Sign-in and roles** (dispatcher, admin), and record who created and moved each booking.
+2. **Complete the trip model:** a `to_hospital` status, a hospitals table and a destination per booking, and readable booking numbers.
+3. **Server-side search and date filter** on `GET /bookings` (`?q=`, `?date=`).
+4. **Transactional outbox and a dead-letter queue** for notifications, plus storing processed event ids so SMS are sent exactly once; expose sent messages per booking.
+5. **Live locations:** an endpoint for crew devices to post GPS, then a routing API for real ETAs that update while en route.
+6. **A dispatch preview endpoint**, so the New booking panel uses the API's rules instead of a copy.
+7. **Push updates** (Server-Sent Events or WebSockets) instead of polling.
+8. **Frontend tests** (Vitest for pure helpers, Playwright for the main dispatch flow) and CI running all checks.
 
 ## How I used AI tools
 
-_TBD_
+As the assignment allows, I first gave the task to OpenAI to get a detailed understanding of the flow. I used it to check my own view of the problem and to find the points I had missed and still needed to cover. Together we arrived at a summary of the task that answered all my questions and listed everything that had to be built.
+
+I then asked it to turn that into a task list I could build one at a time, so that I could review the code for each task separately and know exactly what was built and why. That gave 12–13 small tasks. I gave each task to Claude (Claude Code) as its own prompt, reviewed the code as it was written, and left comments on each task.
+
+For the UI, I used Claude Design to create a responsive design for the whole application, so it works on every device. I attached the exported design to Claude Code to build the UI from it, and I tested the result on desktop, laptop and mobile. After that I updated the Docker setup so everything runs with a single command.
+
+Finally, I used AI to produce a summary of the whole project, to prepare for the review and the interview round.
