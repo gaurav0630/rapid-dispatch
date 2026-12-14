@@ -4,11 +4,12 @@ import type { ActiveStatus, Booking, BookingStatus } from './api';
 // if this ever disagrees, the API answers 409 and the card shows that error.
 export const NEXT_STATUS: Partial<Record<BookingStatus, BookingStatus>> = {
   assigned: 'en_route',
-  en_route: 'arrived',
-  arrived: 'completed',
+  en_route: 'at_pickup',
+  at_pickup: 'to_hospital',
+  to_hospital: 'completed',
 };
 
-const PRIORITY_RANK = { critical: 0, high: 1, normal: 2 } as const;
+const PRIORITY_RANK = { critical: 0, urgent: 1, normal: 2 } as const;
 
 /**
  * Splits bookings into one list per status. Each list is sorted critical first, then

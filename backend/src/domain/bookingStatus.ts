@@ -3,29 +3,36 @@
 
 // Must match the booking_status enum in migrations/001_enums.sql (checked in schema.test.ts).
 export const BOOKING_STATUSES = [
-  'pending',
+  'requested',
   'assigned',
   'en_route',
-  'arrived',
+  'at_pickup',
+  'to_hospital',
   'completed',
   'cancelled',
 ] as const;
 
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
+// Statuses in which an ambulance is committed to the booking. An ambulance with a booking
+// in one of these is busy. Must match the partial unique index bookings_one_active_per_ambulance
+// (migrations/008, checked in schema.test.ts). SQL takes this list as a parameter.
+export const ACTIVE_STATUSES = ['assigned', 'en_route', 'at_pickup', 'to_hospital'] as const satisfies readonly BookingStatus[];
+
 // The happy path, one step at a time. `null` = terminal state.
 const NEXT_STATUS: Record<BookingStatus, BookingStatus | null> = {
-  pending: 'assigned',
+  requested: 'assigned',
   assigned: 'en_route',
-  en_route: 'arrived',
-  arrived: 'completed',
+  en_route: 'at_pickup',
+  at_pickup: 'to_hospital',
+  to_hospital: 'completed',
   completed: null,
   cancelled: null,
 };
 
-// Cancel is allowed until the ambulance reaches the patient. After arrival the crew is
-// already treating someone, so the trip must be closed as 'completed' instead.
-const CANCELLABLE: ReadonlySet<BookingStatus> = new Set(['pending', 'assigned', 'en_route']);
+// Cancel is allowed at any status before to_hospital (e.g. the patient refuses transport at
+// pickup). Once the patient is on the way to hospital the trip must be closed as 'completed'.
+const CANCELLABLE: ReadonlySet<BookingStatus> = new Set(['requested', 'assigned', 'en_route', 'at_pickup']);
 
 export type TransitionResult =
   | { ok: true; status: BookingStatus }

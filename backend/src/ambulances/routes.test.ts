@@ -35,8 +35,9 @@ beforeAll(async () => {
   offDutyId = await insert('TEST-AMB-OFF', false);
 
   const { rows } = await pool.query<{ id: string }>(
-    `INSERT INTO bookings (patient_name, caller_phone, pickup_address, pickup_lat, pickup_lng, status, ambulance_id)
-     VALUES ('Test Patient', '+919000000000', 'Ameerpet', 17.43, 78.44, 'en_route', $1) RETURNING id`,
+    `INSERT INTO bookings (patient_name, caller_phone, pickup_address, pickup_lat, pickup_lng,
+                           destination_hospital, status, ambulance_id)
+     VALUES ('Test Patient', '+919000000000', 'Ameerpet', 17.43, 78.44, 'Test Hospital', 'en_route', $1) RETURNING id`,
     [busyId],
   );
   bookingId = rows[0]!.id;
@@ -63,9 +64,9 @@ describe('GET /ambulances', () => {
     expect(callSigns).toEqual([...callSigns].sort());
 
     const byId = new Map(items.map((a: { id: string }) => [a.id, a]));
-    expect(byId.get(freeId)).toMatchObject({ isOnDuty: true, activeBookingId: null, isAvailable: true });
-    expect(byId.get(busyId)).toMatchObject({ isOnDuty: true, activeBookingId: bookingId, isAvailable: false });
-    expect(byId.get(offDutyId)).toMatchObject({ isOnDuty: false, activeBookingId: null, isAvailable: false });
+    expect(byId.get(freeId)).toMatchObject({ isOnDuty: true, activeBookingId: null, status: 'available' });
+    expect(byId.get(busyId)).toMatchObject({ isOnDuty: true, activeBookingId: bookingId, status: 'busy' });
+    expect(byId.get(offDutyId)).toMatchObject({ isOnDuty: false, activeBookingId: null, status: 'busy' });
   });
 
   it('lists each ambulance once', async () => {

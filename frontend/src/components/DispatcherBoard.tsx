@@ -15,9 +15,9 @@ import { TopBar } from './TopBar';
 import styles from './board.module.css';
 
 const POLL_MS = 3000;
-const PRIORITIES: Priority[] = ['critical', 'high', 'normal'];
+const PRIORITIES: Priority[] = ['critical', 'urgent', 'normal'];
 // Phones: which columns start open. The others show a one-line summary until tapped.
-const OPEN_ON_PHONE = new Set(['pending', 'assigned']);
+const OPEN_ON_PHONE = new Set(['requested', 'assigned']);
 
 async function loadBoard(signal: AbortSignal) {
   const [bookings, ambulances, summary] = await Promise.all([
@@ -41,8 +41,8 @@ export function DispatcherBoard() {
   const bookings = data?.bookings ?? [];
   const ambulances = data?.ambulances ?? [];
   const byId = new Map(ambulances.map((a) => [a.id, a]));
-  const free = ambulances.filter((a) => a.isAvailable);
-  const waiting = bookings.filter((b) => b.status === 'pending');
+  const free = ambulances.filter((a) => a.status === 'available');
+  const waiting = bookings.filter((b) => b.status === 'requested');
   const criticalWaiting = waiting.filter((b) => b.priority === 'critical');
   // Bookings come oldest first within a priority, so the first critical one has waited longest.
   const longestCriticalWait = criticalWaiting[0] && lastUpdated !== null ? minutesSince(criticalWaiting[0].createdAt, lastUpdated) : 0;
@@ -222,7 +222,7 @@ function ColumnTitle({ status, count }: { status: (typeof ACTIVE_STATUSES)[numbe
 
 /** One-line summary for a closed column on a phone, e.g. "1 critical" or "2 urgent". */
 function priorityHint(bookings: Booking[]): string {
-  for (const p of ['critical', 'high'] as const) {
+  for (const p of ['critical', 'urgent'] as const) {
     const n = bookings.filter((b) => b.priority === p).length;
     if (n > 0) return `${n} ${PRIORITY_LABEL[p].toLowerCase()}`;
   }

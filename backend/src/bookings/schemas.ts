@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { BOOKING_STATUSES } from '../domain/bookingStatus.js';
 
-// Must match the booking_priority enum in migrations/005 (checked in schema.test.ts).
-export const BOOKING_PRIORITIES = ['critical', 'high', 'normal'] as const;
+// Must match the booking_priority enum in migrations/005 and 007 (checked in schema.test.ts).
+export const BOOKING_PRIORITIES = ['critical', 'urgent', 'normal'] as const;
 export type BookingPriority = (typeof BOOKING_PRIORITIES)[number];
 
 // Rough box around Greater Hyderabad. The service covers one city, so a pickup
@@ -29,6 +29,7 @@ export const createBookingSchema = z.strictObject({
     .number()
     .min(HYDERABAD.minLng, 'pickupLng must be inside Hyderabad')
     .max(HYDERABAD.maxLng, 'pickupLng must be inside Hyderabad'),
+  destinationHospital: requiredText('destinationHospital', 200),
   requestedType: z.enum(['BLS', 'ALS']).default('BLS'),
   priority: z.enum(BOOKING_PRIORITIES).default('normal'),
   notes: z.string().trim().max(1000, 'notes must be at most 1000 characters').optional(),
@@ -36,7 +37,7 @@ export const createBookingSchema = z.strictObject({
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 
-// Accepts `?status=pending,assigned` or `?status=pending&status=assigned`, giving ['pending', 'assigned'].
+// Accepts `?status=requested,assigned` or `?status=requested&status=assigned`, giving ['requested', 'assigned'].
 const listOf = <T extends readonly [string, ...string[]]>(values: T) =>
   z
     .union([z.string(), z.array(z.string())])
@@ -59,12 +60,13 @@ export const assignBookingSchema = z.strictObject({
   ambulanceId: z.uuid('ambulanceId must be a valid UUID').optional(),
 });
 
-// 'pending' and 'assigned' can't be set here: assigning needs an ambulance chosen
+// 'requested' and 'assigned' can't be set here: assigning needs an ambulance chosen
 // under a lock, which is what POST /bookings/:id/assign does.
 export const updateStatusSchema = z
   .strictObject({
-    status: z.enum(['en_route', 'arrived', 'completed', 'cancelled'], {
-      error: 'status must be en_route, arrived, completed or cancelled (use POST /bookings/:id/assign to assign)',
+    status: z.enum(['en_route', 'at_pickup', 'to_hospital', 'completed', 'cancelled'], {
+      error:
+        'status must be en_route, at_pickup, to_hospital, completed or cancelled (use POST /bookings/:id/assign to assign)',
     }),
     note: z.string().trim().max(500, 'note must be at most 500 characters').optional(),
   })

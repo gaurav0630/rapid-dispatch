@@ -20,6 +20,7 @@ export type Booking = {
   pickupAddress: string;
   pickupLat: number;
   pickupLng: number;
+  destinationHospital: string;
   requestedType: 'BLS' | 'ALS';
   priority: BookingPriority;
   notes: string | null;
@@ -38,20 +39,21 @@ export type BookingWithHistory = Booking & { history: StatusChange[] };
 const BOOKING_COLUMNS = `
   id, patient_name AS "patientName", caller_phone AS "callerPhone",
   pickup_address AS "pickupAddress", pickup_lat AS "pickupLat", pickup_lng AS "pickupLng",
-  requested_type AS "requestedType", priority, notes, status, ambulance_id AS "ambulanceId",
+  destination_hospital AS "destinationHospital", requested_type AS "requestedType", priority, notes, status, ambulance_id AS "ambulanceId",
   pickup_distance_km AS "pickupDistanceKm", eta_minutes AS "etaMinutes", eta_at AS "etaAt",
   created_at AS "createdAt", updated_at AS "updatedAt"`;
 
 /**
  * Inserts the booking and its first history row in ONE transaction:
- * there is never a booking without its "created as pending" entry.
+ * there is never a booking without its "created as requested" entry.
  */
 export async function createBooking(pool: Pool, input: CreateBookingInput): Promise<BookingWithHistory> {
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query<Booking>(
       `INSERT INTO bookings
-         (patient_name, caller_phone, pickup_address, pickup_lat, pickup_lng, requested_type, priority, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         (patient_name, caller_phone, pickup_address, pickup_lat, pickup_lng,
+          destination_hospital, requested_type, priority, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING ${BOOKING_COLUMNS}`,
       [
         input.patientName,
@@ -59,6 +61,7 @@ export async function createBooking(pool: Pool, input: CreateBookingInput): Prom
         input.pickupAddress,
         input.pickupLat,
         input.pickupLng,
+        input.destinationHospital,
         input.requestedType,
         input.priority,
         input.notes ?? null,

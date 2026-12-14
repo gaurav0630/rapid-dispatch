@@ -36,6 +36,7 @@ const validBody = {
   pickupAddress: 'Road No. 12, Banjara Hills',
   pickupLat: 17.4156,
   pickupLng: 78.4347,
+  destinationHospital: 'Osmania General Hospital',
 };
 
 async function post(body: unknown, rawBody?: string) {
@@ -50,7 +51,7 @@ async function post(body: unknown, rawBody?: string) {
 }
 
 describe('POST /bookings', () => {
-  it('creates a pending booking with its first history entry', async () => {
+  it('creates a requested booking with its first history entry', async () => {
     const { res, json } = await post({ ...validBody, notes: '  Chest pain  ' });
 
     expect(res.status).toBe(201);
@@ -60,11 +61,11 @@ describe('POST /bookings', () => {
       notes: 'Chest pain', // trimmed by the schema
       requestedType: 'BLS', // default
       priority: 'normal', // default
-      status: 'pending',
+      status: 'requested',
       ambulanceId: null,
     });
     expect(json.history).toEqual([
-      expect.objectContaining({ fromStatus: null, toStatus: 'pending', ambulanceId: null, note: null }),
+      expect.objectContaining({ fromStatus: null, toStatus: 'requested', ambulanceId: null, note: null }),
     ]);
   });
 
@@ -86,8 +87,26 @@ describe('POST /bookings', () => {
     const { res, json } = await post({});
     expect(res.status).toBe(400);
     expect(json.error.details.map((d: { field: string }) => d.field)).toEqual(
-      expect.arrayContaining(['patientName', 'callerPhone', 'pickupAddress', 'pickupLat', 'pickupLng']),
+      expect.arrayContaining(['patientName', 'callerPhone', 'pickupAddress', 'pickupLat', 'pickupLng', 'destinationHospital']),
     );
+  });
+
+  it('requires a non-blank destination hospital and returns it', async () => {
+    const blank = await post({ ...validBody, destinationHospital: '  ' });
+    expect(blank.res.status).toBe(400);
+    expect(blank.json.error.details).toEqual([
+      { field: 'destinationHospital', message: 'destinationHospital is required' },
+    ]);
+
+    const ok = await post(validBody);
+    expect(ok.res.status).toBe(201);
+    expect(ok.json.destinationHospital).toBe('Osmania General Hospital');
+  });
+
+  it("rejects the old priority name 'high' (it is 'urgent' now)", async () => {
+    const { res, json } = await post({ ...validBody, priority: 'high' });
+    expect(res.status).toBe(400);
+    expect(json.error.details[0].field).toBe('priority');
   });
 
   it('rejects fields the client must not set, like status', async () => {
@@ -107,8 +126,8 @@ describe('GET /bookings', () => {
   // Other tests (and your own dev data) share this database, so these tests check
   // properties of the results rather than exact lists.
   type Item = { id: string; status: string; priority: string; createdAt: string };
-  const rank = { critical: 0, high: 1, normal: 2 } as Record<string, number>;
-  let ids: Record<'critical' | 'high' | 'normal', string>;
+  const rank = { critical: 0, urgent: 1, normal: 2 } as Record<string, number>;
+  let ids: Record<'critical' | 'urgent' | 'normal', string>;
 
   async function list(query: string) {
     const res = await fetch(`${baseUrl}/bookings${query}`);
@@ -119,7 +138,7 @@ describe('GET /bookings', () => {
     ids = {
       normal: (await post({ ...validBody, priority: 'normal' })).json.id,
       critical: (await post({ ...validBody, priority: 'critical' })).json.id,
-      high: (await post({ ...validBody, priority: 'high' })).json.id,
+      urgent: (await post({ ...validBody, priority: 'urgent' })).json.id,
     };
   });
 
@@ -140,15 +159,15 @@ describe('GET /bookings', () => {
   });
 
   it('filters by several statuses and priorities (comma list or repeated key)', async () => {
-    const { json } = await list('?status=pending,assigned&priority=critical&priority=high&limit=100');
+    const { json } = await list('?status=requested,assigned&priority=critical&priority=urgent&limit=100');
     const items: Item[] = json.items;
-    expect(items.every((b) => ['pending', 'assigned'].includes(b.status))).toBe(true);
-    expect(items.every((b) => ['critical', 'high'].includes(b.priority))).toBe(true);
-    expect(items.map((b) => b.id)).toEqual(expect.arrayContaining([ids.critical, ids.high]));
+    expect(items.every((b) => ['requested', 'assigned'].includes(b.status))).toBe(true);
+    expect(items.every((b) => ['critical', 'urgent'].includes(b.priority))).toBe(true);
+    expect(items.map((b) => b.id)).toEqual(expect.arrayContaining([ids.critical, ids.urgent]));
   });
 
   it('sorts most urgent first, then oldest first', async () => {
-    const { json } = await list('?status=pending&limit=100');
+    const { json } = await list('?status=requested&limit=100');
     const items: Item[] = json.items;
     for (let i = 1; i < items.length; i++) {
       const [a, b] = [items[i - 1]!, items[i]!];
@@ -159,8 +178,8 @@ describe('GET /bookings', () => {
   });
 
   it('paginates without repeating rows', async () => {
-    const first = (await list('?status=pending&limit=2&offset=0')).json;
-    const second = (await list('?status=pending&limit=2&offset=2')).json;
+    const first = (await list('?status=requested&limit=2&offset=0')).json;
+    const second = (await list('?status=requested&limit=2&offset=2')).json;
     expect(first.items).toHaveLength(2);
     expect(second.total).toBe(first.total);
     const firstIds = first.items.map((b: Item) => b.id);
@@ -169,7 +188,7 @@ describe('GET /bookings', () => {
 
   it.each([
     ['?status=lost', 'status.0'], // index of the bad value in the list,
-    ['?priority=urgent', 'priority.0'],
+    ['?priority=high', 'priority.0'],
     ['?limit=0', 'limit'],
     ['?limit=101', 'limit'],
     ['?offset=-1', 'offset'],
@@ -197,9 +216,9 @@ describe('GET /bookings/:id', () => {
     const json = await res.json();
 
     expect(res.status).toBe(200);
-    expect(json).toMatchObject({ id: created.id, requestedType: 'ALS', status: 'pending' });
+    expect(json).toMatchObject({ id: created.id, requestedType: 'ALS', status: 'requested' });
     expect(json.history).toHaveLength(1);
-    expect(json.history[0]).toMatchObject({ fromStatus: null, toStatus: 'pending' });
+    expect(json.history[0]).toMatchObject({ fromStatus: null, toStatus: 'requested' });
   });
 
   it('returns 404 for an unknown id', async () => {

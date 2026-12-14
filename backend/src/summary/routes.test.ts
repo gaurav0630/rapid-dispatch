@@ -25,18 +25,18 @@ async function addAmbulance(callSign: string, type: 'ALS' | 'BLS') {
   return rows[0]!.id;
 }
 
-/** Inserts a booking created at `createdAt` (an ISO instant), plus an 'arrived' row if given. */
+/** Inserts a booking created at `createdAt` (an ISO instant), plus an 'at_pickup' row if given. */
 async function addBooking(b: {
   createdAt: string;
-  priority: 'critical' | 'high' | 'normal';
+  priority: 'critical' | 'urgent' | 'normal';
   status: string;
   ambulanceId?: string;
   arrivedAt?: string;
 }) {
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO bookings (patient_name, caller_phone, pickup_address, pickup_lat, pickup_lng,
-                           priority, status, ambulance_id, created_at)
-     VALUES ('Summary Test', '+919000000000', 'Ameerpet', 17.43, 78.44, $1, $2, $3, $4) RETURNING id`,
+                           destination_hospital, priority, status, ambulance_id, created_at)
+     VALUES ('Summary Test', '+919000000000', 'Ameerpet', 17.43, 78.44, 'Test Hospital', $1, $2, $3, $4) RETURNING id`,
     [b.priority, b.status, b.ambulanceId ?? null, b.createdAt],
   );
   const id = rows[0]!.id;
@@ -44,7 +44,7 @@ async function addBooking(b: {
   if (b.arrivedAt) {
     await pool.query(
       `INSERT INTO booking_status_history (booking_id, from_status, to_status, ambulance_id, changed_at)
-       VALUES ($1, 'en_route', 'arrived', $2, $3)`,
+       VALUES ($1, 'en_route', 'at_pickup', $2, $3)`,
       [id, b.ambulanceId, b.arrivedAt],
     );
   }
@@ -62,11 +62,11 @@ beforeAll(async () => {
   await addBooking({ createdAt: '2001-03-15T09:10:00+05:30', priority: 'critical', status: 'completed', ambulanceId: als, arrivedAt: '2001-03-15T09:18:00+05:30' }); // 480 s
   await addBooking({ createdAt: '2001-03-15T09:40:00+05:30', priority: 'critical', status: 'cancelled' });
   await addBooking({ createdAt: '2001-03-15T10:05:00+05:30', priority: 'normal', status: 'completed', ambulanceId: bls, arrivedAt: '2001-03-15T10:20:00+05:30' }); // 900 s
-  await addBooking({ createdAt: '2001-03-15T23:30:00+05:30', priority: 'high', status: 'pending' });
+  await addBooking({ createdAt: '2001-03-15T23:30:00+05:30', priority: 'urgent', status: 'requested' });
   // 01:30 IST on the 15th, but still the 14th in UTC: must count for the 15th.
-  await addBooking({ createdAt: '2001-03-14T20:00:00Z', priority: 'normal', status: 'pending' });
+  await addBooking({ createdAt: '2001-03-14T20:00:00Z', priority: 'normal', status: 'requested' });
   // 23:59 UTC on the 15th is already 05:29 IST on the 16th: must NOT count.
-  await addBooking({ createdAt: '2001-03-15T23:59:00Z', priority: 'normal', status: 'pending' });
+  await addBooking({ createdAt: '2001-03-15T23:59:00Z', priority: 'normal', status: 'requested' });
 
   server = createApp({ pool, queue: new InMemoryQueue() }).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
@@ -91,14 +91,16 @@ describe('GET /summary/daily', () => {
     expect(body.to).toBe('2001-03-15T18:30:00.000Z'); // a past day ends at the next midnight
 
     expect(body.totals).toEqual({ bookings: 5, active: 2, completed: 2, cancelled: 1 });
-    expect(body.byStatus).toEqual({ pending: 2, assigned: 0, en_route: 0, arrived: 0, completed: 2, cancelled: 1 });
+    expect(body.byStatus).toEqual({
+      requested: 2, assigned: 0, en_route: 0, at_pickup: 0, to_hospital: 0, completed: 2, cancelled: 1,
+    });
 
     expect(body.pickup).toEqual({
       trips: 2,
       avgSeconds: 690,
       byPriority: [
         { priority: 'critical', trips: 1, avgSeconds: 480 },
-        { priority: 'high', trips: 0, avgSeconds: null },
+        { priority: 'urgent', trips: 0, avgSeconds: null },
         { priority: 'normal', trips: 1, avgSeconds: 900 },
       ],
     });

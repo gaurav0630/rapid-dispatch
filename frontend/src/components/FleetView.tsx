@@ -21,7 +21,7 @@ type Filter = 'all' | 'available' | 'busy' | 'als';
 /** Availability is derived by the API (on duty + no active booking); this only names it. */
 function stateOf(a: Ambulance): State {
   if (!a.isOnDuty) return 'off';
-  return a.isAvailable ? 'available' : 'busy';
+  return a.status === 'available' ? 'available' : 'busy';
 }
 
 const STATE_STYLE: Record<State, { label: string; background: string; color: string; marker: string }> = {

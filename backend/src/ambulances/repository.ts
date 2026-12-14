@@ -1,4 +1,5 @@
 import type { Db } from '../db/transaction.js';
+import { ACTIVE_STATUSES } from '../domain/bookingStatus.js';
 
 export type Ambulance = {
   id: string;
@@ -10,7 +11,9 @@ export type Ambulance = {
   currentLng: number | null;
   locationUpdatedAt: Date | null;
   activeBookingId: string | null;
-  isAvailable: boolean;
+  // available = on duty and no active booking, so it can be dispatched now; busy otherwise.
+  // Off duty also counts as busy; isOnDuty says which of the two it is.
+  status: 'available' | 'busy';
 };
 
 /**
@@ -26,11 +29,12 @@ export async function listAmbulances(db: Db): Promise<Ambulance[]> {
             a.current_lat AS "currentLat", a.current_lng AS "currentLng",
             a.location_updated_at AS "locationUpdatedAt",
             b.id AS "activeBookingId",
-            (a.is_on_duty AND b.id IS NULL) AS "isAvailable"
+            CASE WHEN a.is_on_duty AND b.id IS NULL THEN 'available' ELSE 'busy' END AS status
      FROM ambulances a
      LEFT JOIN bookings b
-       ON b.ambulance_id = a.id AND b.status IN ('assigned', 'en_route', 'arrived')
+       ON b.ambulance_id = a.id AND b.status = ANY($1::booking_status[])
      ORDER BY a.call_sign`,
+    [ACTIVE_STATUSES],
   );
   return rows;
 }

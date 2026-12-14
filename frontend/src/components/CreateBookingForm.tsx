@@ -12,6 +12,7 @@ import {
   toApiError,
 } from '@/lib/api';
 import { nearestArea, previewDispatch, previewEtaMinutes } from '@/lib/geo';
+import { HOSPITALS } from '@/lib/hospitals';
 import { PRIORITY_CHIP, PRIORITY_LABEL, formatRegistration } from '@/lib/labels';
 import { toastError, toastSuccess } from '@/lib/toast';
 import { usePolling } from '@/lib/usePolling';
@@ -26,7 +27,7 @@ const FLEET_POLL_MS = 10_000;
 
 const PRIORITY_HINT: Record<Priority, string> = {
   critical: 'Life threatening. ALS first.',
-  high: 'Needs care soon',
+  urgent: 'Needs care soon',
   normal: 'Stable transfer',
 };
 
@@ -36,6 +37,7 @@ const EMPTY = {
   pickupAddress: '',
   pickupLat: '17.4435', // HITEC City, until the map or the fields say otherwise
   pickupLng: '78.3772',
+  destinationHospital: '',
   priority: 'normal' as Priority,
   requestedType: 'BLS' as AmbulanceType,
   notes: '',
@@ -77,6 +79,7 @@ export function CreateBookingForm({ onClose, onCreated }: Props) {
         pickupAddress: form.pickupAddress,
         pickupLat: lat,
         pickupLng: lng,
+        destinationHospital: form.destinationHospital,
         priority: form.priority,
         requestedType: form.requestedType,
         ...(form.notes.trim() && { notes: form.notes }),
@@ -163,7 +166,7 @@ export function CreateBookingForm({ onClose, onCreated }: Props) {
         <fieldset className={styles.priorities}>
           <legend className="field-label">Priority</legend>
           <div className={styles.priorityGrid}>
-            {(['critical', 'high', 'normal'] as const).map((p) => (
+            {(['critical', 'urgent', 'normal'] as const).map((p) => (
               <label key={p} className={`${styles.priority} ${form.priority === p ? styles.priorityOn : ''}`}>
                 <span className={styles.priorityName} style={{ color: PRIORITY_CHIP[p].color }}>
                   <input
@@ -208,6 +211,23 @@ export function CreateBookingForm({ onClose, onCreated }: Props) {
           />
         </Field>
 
+        <Field id="nb-hospital" label="Destination hospital" error={fieldError('destinationHospital')}>
+          <input
+            id="nb-hospital"
+            className={invalid('destinationHospital')}
+            value={form.destinationHospital}
+            onChange={set('destinationHospital')}
+            list="nb-hospitals"
+            placeholder="Pick from the list or type a name"
+            autoComplete="off"
+          />
+          <datalist id="nb-hospitals">
+            {HOSPITALS.map((h) => (
+              <option key={h} value={h} />
+            ))}
+          </datalist>
+        </Field>
+
         <div className={styles.location}>
           <div className={styles.locationHead}>
             <span className="field-label">Pickup location</span>
@@ -219,7 +239,7 @@ export function CreateBookingForm({ onClose, onCreated }: Props) {
             onPick={(point) => setForm((f) => ({ ...f, pickupLat: String(point.lat), pickupLng: String(point.lng) }))}
           >
             {fleet?.items
-              .filter((a) => a.isAvailable && a.currentLat !== null && a.currentLng !== null)
+              .filter((a) => a.status === 'available' && a.currentLat !== null && a.currentLng !== null)
               .map((a) => <MapSquare key={a.id} at={{ lat: a.currentLat!, lng: a.currentLng! }} color="var(--success)" />)}
             {pickup && <PickupPin at={pickup} label={form.pickupAddress.trim() || nearestArea(pickup)} />}
           </CityMap>

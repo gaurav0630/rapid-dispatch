@@ -12,7 +12,7 @@ const COUNTS_POLL_MS = 10_000;
 
 async function loadCounts(signal: AbortSignal) {
   const [active, fleet] = await Promise.all([listActiveBookings(signal), listAmbulances(signal)]);
-  return { active: active.total, free: fleet.items.filter((a) => a.isAvailable).length };
+  return { active: active.total, free: fleet.items.filter((a) => a.status === 'available').length };
 }
 
 type Props = {

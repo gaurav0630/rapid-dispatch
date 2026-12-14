@@ -35,7 +35,7 @@ function unit(type: 'BLS' | 'ALS', km: number, overrides: Partial<Candidate> = {
   return {
     id: `amb-${String(nextId++).padStart(2, '0')}`,
     type,
-    isAvailable: true,
+    status: 'available',
     currentLat: PICKUP.lat + km / 111.2,
     currentLng: PICKUP.lng,
     ...overrides,
@@ -51,7 +51,7 @@ describe('pickAmbulance', () => {
   });
 
   it('returns null when none is available', () => {
-    expect(pickAmbulance(normal, [unit('ALS', 1, { isAvailable: false }), unit('BLS', 2, { isAvailable: false })])).toBeNull();
+    expect(pickAmbulance(normal, [unit('ALS', 1, { status: 'busy' }), unit('BLS', 2, { status: 'busy' })])).toBeNull();
   });
 
   it('skips ambulances with no known location', () => {
@@ -72,7 +72,7 @@ describe('pickAmbulance', () => {
   });
 
   it('ignores a nearer ambulance that is busy', () => {
-    const busy = unit('BLS', 1, { isAvailable: false });
+    const busy = unit('BLS', 1, { status: 'busy' });
     const free = unit('BLS', 6);
     expect(pickAmbulance(normal, [busy, free])?.ambulance).toBe(free);
   });
@@ -82,9 +82,9 @@ describe('pickAmbulance', () => {
     expect(pickAmbulance(normal, [unit('ALS', 3), nearBls])).toMatchObject({ ambulance: nearBls, reason: 'nearest' });
   });
 
-  it('does not prefer ALS for a high (non-critical) booking', () => {
+  it('does not prefer ALS for an urgent (non-critical) booking', () => {
     const nearBls = unit('BLS', 1);
-    expect(pickAmbulance({ ...normal, priority: 'high' }, [unit('ALS', 3), nearBls])?.ambulance).toBe(nearBls);
+    expect(pickAmbulance({ ...normal, priority: 'urgent' }, [unit('ALS', 3), nearBls])?.ambulance).toBe(nearBls);
   });
 
   it('critical: sends a free ALS even when a BLS is closer', () => {
@@ -99,7 +99,7 @@ describe('pickAmbulance', () => {
 
   it('critical: falls back to the nearest BLS when every ALS is busy', () => {
     const nearBls = unit('BLS', 3);
-    const result = pickAmbulance(critical, [unit('ALS', 1, { isAvailable: false }), unit('BLS', 5), nearBls]);
+    const result = pickAmbulance(critical, [unit('ALS', 1, { status: 'busy' }), unit('BLS', 5), nearBls]);
     expect(result).toMatchObject({ ambulance: nearBls, reason: 'nearest' });
   });
 

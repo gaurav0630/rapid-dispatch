@@ -9,7 +9,7 @@ import { TopBar } from './TopBar';
 import styles from './summary.module.css';
 
 const POLL_MS = 30_000; // the day's numbers move slowly; no need for the board's 3 s
-const STATUS_ORDER: BookingStatus[] = ['pending', 'assigned', 'en_route', 'arrived', 'completed', 'cancelled'];
+const STATUS_ORDER: BookingStatus[] = ['requested', 'assigned', 'en_route', 'at_pickup', 'to_hospital', 'completed', 'cancelled'];
 const BAR_MAX_PX = 132;
 
 export function DailySummaryView() {
@@ -73,8 +73,8 @@ export function DailySummaryView() {
             <div className="panel" style={{ gap: 2 }}>
               <span className="stat-label">Cancelled</span>
               <span className="stat-value">{data.totals.cancelled}</span>
-              {/* The state machine only allows cancelling before the ambulance reaches pickup. */}
-              <span className="stat-note">All before pickup</span>
+              {/* The state machine only allows cancelling before the patient is on the way to hospital. */}
+              <span className="stat-note">All before the trip to hospital</span>
             </div>
             <div className="panel panel-dark" style={{ gap: 2 }}>
               <span className="stat-label">Avg requested to at pickup</span>

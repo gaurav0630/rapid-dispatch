@@ -70,6 +70,7 @@ async function newBooking(): Promise<string> {
     pickupAddress: 'Road No. 12, Banjara Hills',
     pickupLat: 17.4156,
     pickupLng: 78.4347,
+    destinationHospital: 'Test Hospital',
   });
   bookingIds.push(json.id);
   return json.id;
@@ -98,13 +99,14 @@ describe('publishing booking events', () => {
     await setStatus(id, 'cancelled', 'Test cleanup');
   });
 
-  it('completing publishes booking.completed; en_route and arrived publish nothing', async () => {
+  it('completing publishes booking.completed; en_route, at_pickup and to_hospital publish nothing', async () => {
     const id = await newBooking();
     await assign(id);
     queue.published = [];
 
     await setStatus(id, 'en_route');
-    await setStatus(id, 'arrived');
+    await setStatus(id, 'at_pickup');
+    await setStatus(id, 'to_hospital');
     expect(queue.published).toEqual([]);
 
     await setStatus(id, 'completed');

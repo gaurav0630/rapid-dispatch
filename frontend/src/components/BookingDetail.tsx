@@ -22,10 +22,10 @@ import styles from './detail.module.css';
 
 const POLL_MS = 5000;
 // The trip, step by step. Cancelled is shown instead of the remaining steps.
-const STEPS: BookingStatus[] = ['pending', 'assigned', 'en_route', 'arrived', 'completed'];
+const STEPS: BookingStatus[] = ['requested', 'assigned', 'en_route', 'at_pickup', 'to_hospital', 'completed'];
 // Mirrors the backend's CANCELLABLE list only to decide whether to OFFER cancelling.
 // The API still decides: a stale screen gets a 409, shown in the panel.
-const CANCELLABLE = new Set<BookingStatus>(['pending', 'assigned', 'en_route']);
+const CANCELLABLE = new Set<BookingStatus>(['requested', 'assigned', 'en_route', 'at_pickup']);
 
 type Props = {
   id: string;
@@ -85,14 +85,14 @@ export function BookingDetail({ id, ambulances, onClose, onChanged }: Props) {
         {busy ? 'Cancelling…' : 'Cancel booking'}
       </button>
     </>
-  ) : CANCELLABLE.has(booking.status) || next || booking.status === 'pending' ? (
+  ) : CANCELLABLE.has(booking.status) || next || booking.status === 'requested' ? (
     <>
       {CANCELLABLE.has(booking.status) && (
         <button type="button" className="btn btn-danger" onClick={() => setCancelling(true)} disabled={busy}>
           Cancel booking
         </button>
       )}
-      {booking.status === 'pending' && (
+      {booking.status === 'requested' && (
         <button
           type="button"
           className="btn btn-primary"
@@ -223,6 +223,10 @@ export function BookingDetail({ id, ambulances, onClose, onChanged }: Props) {
                 </div>
               </div>
               <div>
+                <div className="k">Destination hospital</div>
+                <div className="v">{booking.destinationHospital}</div>
+              </div>
+              <div>
                 <div className="k">Ambulance asked for</div>
                 <div className="v">{booking.requestedType}</div>
               </div>
@@ -232,7 +236,7 @@ export function BookingDetail({ id, ambulances, onClose, onChanged }: Props) {
               </div>
               <div>
                 <div className="k">Cancel allowed</div>
-                <div className="v">{CANCELLABLE.has(booking.status) ? 'Until At pickup' : 'No longer'}</div>
+                <div className="v">{CANCELLABLE.has(booking.status) ? 'Until To hospital' : 'No longer'}</div>
               </div>
               {booking.notes && (
                 <div className={styles.wide}>
@@ -256,7 +260,7 @@ function TripProgress({ booking }: { booking: BookingWithHistory }) {
   for (const h of booking.history) if (!reachedAt.has(h.toStatus)) reachedAt.set(h.toStatus, h.changedAt);
   const cancelled = booking.status === 'cancelled';
   const steps = cancelled ? [...STEPS.filter((s) => reachedAt.has(s)), 'cancelled' as const] : STEPS;
-  const nextStep = cancelled ? undefined : (NEXT_STATUS[booking.status] ?? (booking.status === 'pending' ? 'assigned' : undefined));
+  const nextStep = cancelled ? undefined : (NEXT_STATUS[booking.status] ?? (booking.status === 'requested' ? 'assigned' : undefined));
 
   return (
     <ol className={styles.steps}>

@@ -1,5 +1,5 @@
 import type { Db } from '../db/transaction.js';
-import { BOOKING_STATUSES, type BookingStatus } from '../domain/bookingStatus.js';
+import { ACTIVE_STATUSES, BOOKING_STATUSES, type BookingStatus } from '../domain/bookingStatus.js';
 import { BOOKING_PRIORITIES } from '../bookings/schemas.js';
 
 /** Days start at local midnight in Hyderabad, not UTC midnight. */
@@ -15,8 +15,8 @@ export type DailySummary = {
   totals: { bookings: number; active: number; completed: number; cancelled: number };
   byStatus: Record<BookingStatus, number>;
   pickup: {
-    trips: number; // bookings that reached 'arrived'
-    avgSeconds: number | null; // created → arrived
+    trips: number; // bookings that reached 'at_pickup'
+    avgSeconds: number | null; // requested (created) → at_pickup
     byPriority: { priority: Priority; trips: number; avgSeconds: number | null }[];
   };
   critical: { assigned: number; withAls: number };
@@ -51,13 +51,13 @@ export async function dailySummary(db: Db, date: string, now = new Date()): Prom
        FROM bookings b WHERE ${DAY_FILTER} GROUP BY 1`,
       params,
     ),
-    // Time to pickup = booking created → its 'arrived' history row. A booking reaches
-    // 'arrived' at most once (the state machine never goes back), so the join can't duplicate.
+    // Time to pickup = booking created (requested) → its 'at_pickup' history row. A booking reaches
+    // 'at_pickup' at most once (the state machine never goes back), so the join can't duplicate.
     db.query<{ priority: Priority; trips: number; totalSeconds: number }>(
       `SELECT b.priority, count(*)::int AS trips,
               sum(extract(epoch FROM h.changed_at - b.created_at))::float AS "totalSeconds"
        FROM bookings b
-       JOIN booking_status_history h ON h.booking_id = b.id AND h.to_status = 'arrived'
+       JOIN booking_status_history h ON h.booking_id = b.id AND h.to_status = 'at_pickup'
        WHERE ${DAY_FILTER}
        GROUP BY b.priority`,
       params,
@@ -98,7 +98,7 @@ export async function dailySummary(db: Db, date: string, now = new Date()): Prom
     to: to.toISOString(),
     totals: {
       bookings,
-      active: byStatus.pending + byStatus.assigned + byStatus.en_route + byStatus.arrived,
+      active: byStatus.requested + ACTIVE_STATUSES.reduce((sum, s) => sum + byStatus[s], 0),
       completed: byStatus.completed,
       cancelled: byStatus.cancelled,
     },

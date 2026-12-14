@@ -1,31 +1,33 @@
 import type { BookingStatus, Priority } from './api';
 
-// What the UI calls each backend value. The API values never change here, only the words
-// on screen, so the design's names can be used without a migration.
+// What the UI calls each backend value (the API values are the assignment's names, e.g. at_pickup).
 export const STATUS_LABEL: Record<BookingStatus, string> = {
-  pending: 'Requested',
+  requested: 'Requested',
   assigned: 'Assigned',
   en_route: 'En route',
-  arrived: 'At pickup',
+  at_pickup: 'At pickup',
+  to_hospital: 'To hospital',
   completed: 'Completed',
   cancelled: 'Cancelled',
 };
 
 export const STATUS_COLOR: Record<BookingStatus, string> = {
-  pending: '#6B7280',
+  requested: '#6B7280',
   assigned: '#2563EB',
   en_route: '#7C3AED',
-  arrived: '#D97706',
+  at_pickup: '#D97706',
+  to_hospital: '#0F766E',
   completed: '#15803D',
   cancelled: '#9CA3AF',
 };
 
 /** Status chip colours: background and text. Cancelled is also struck through (see StatusChip). */
 export const STATUS_CHIP: Record<BookingStatus, { background: string; color: string }> = {
-  pending: { background: '#F1F2F4', color: '#374151' },
+  requested: { background: '#F1F2F4', color: '#374151' },
   assigned: { background: '#EFF4FF', color: '#1D4ED8' },
   en_route: { background: '#F3EEFF', color: '#6D28D9' },
-  arrived: { background: '#FFF6E5', color: '#92400E' },
+  at_pickup: { background: '#FFF6E5', color: '#92400E' },
+  to_hospital: { background: '#E6F6F4', color: '#115E59' },
   completed: { background: '#ECFDF3', color: '#166534' },
   cancelled: { background: '#F1F2F4', color: '#5B6472' },
 };
@@ -34,19 +36,20 @@ export const STATUS_CHIP: Record<BookingStatus, { background: string; color: str
 export const STATUS_TINT: Partial<Record<BookingStatus, string>> = {
   assigned: '#EFF4FF',
   en_route: '#F3EEFF',
-  arrived: '#FFF6E5',
+  at_pickup: '#FFF6E5',
+  to_hospital: '#E6F6F4',
 };
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
   critical: 'Critical',
-  high: 'Urgent',
+  urgent: 'Urgent',
   normal: 'Normal',
 };
 
 /** Chip colours: background and text. */
 export const PRIORITY_CHIP: Record<Priority, { background: string; color: string }> = {
   critical: { background: '#FDE8EA', color: '#A50E26' },
-  high: { background: '#FFF1E0', color: '#9A4A00' },
+  urgent: { background: '#FFF1E0', color: '#9A4A00' },
   normal: { background: '#EEF1F5', color: '#3F4855' },
 };
 

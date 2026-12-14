@@ -63,13 +63,19 @@ The backend tests apply the migrations themselves and clean up the rows they cre
 
 Three tables: `ambulances`, `bookings`, and `booking_status_history` (one row per status change, with an optional note, e.g. the cancel reason or "Auto-assigned HYD-ALS-02, nearest free ALS (2.1 km, ETA 9 min)"). Status, priority and ambulance type are Postgres enums, so a bad value can't be stored.
 
-A booking moves `pending → assigned → en_route → arrived → completed`, one step at a time. It can be `cancelled` only before the ambulance reaches the patient (`pending`, `assigned`, `en_route`); after that the crew is treating someone, so the trip must be completed instead. The rules live in one pure module (`backend/src/domain/bookingStatus.ts`) with unit tests, and the API answers `409` for a move that isn't allowed. The UI shows friendlier names (`pending` = "Requested", `arrived` = "At pickup", `high` = "Urgent") without changing the API values.
+A booking moves `requested → assigned → en_route → at_pickup → to_hospital → completed`, one step at a time. It can be `cancelled` from any status before `to_hospital` (`requested`, `assigned`, `en_route`, `at_pickup`, e.g. when the patient refuses transport at pickup); once the patient is on the way to hospital the trip must be completed instead. Any other move is a `409`. The rules live in one pure module (`backend/src/domain/bookingStatus.ts`), and its unit test checks all 49 (from, to) pairs against an independently written list of the 9 legal moves.
+
+Every booking has a **destination hospital** (required free text; the form suggests common Hyderabad hospitals) and a **priority** of `critical`, `urgent` or `normal`.
+
+An ambulance's **status** (`available` or `busy`) is not stored on the ambulance row. It is derived from bookings: an ambulance is `busy` while it has a booking in an active status (`assigned`, `en_route`, `at_pickup`, `to_hospital`), so it can never disagree with them, and it becomes `available` in the same transaction that completes or cancels its booking. An off-duty ambulance is also reported as `busy`, with `isOnDuty: false` to tell the two apart. The active statuses are one constant (`ACTIVE_STATUSES`) passed to SQL as a parameter, and a schema test checks it against the unique index.
+
+**Migrations 007 and 008** renamed the first version's values (`pending`, `arrived`, `high`) to the assignment's names with `ALTER TYPE … RENAME VALUE`, which keeps existing rows, defaults, constraints and indexes valid. They also added `to_hospital` and the destination column (older rows get "Not recorded"). `to_hospital` is added in 007 but first used in 008, because Postgres can't use a new enum value in the same transaction that adds it.
 
 ### Assigning an ambulance safely
 
 Two dispatchers can click "Assign" at the same moment, so assignment runs in one transaction:
 
-1. lock the booking row (`SELECT … FOR UPDATE`) and check it is still `pending`;
+1. lock the booking row (`SELECT … FOR UPDATE`) and check it is still `requested`;
 2. lock the ambulances: the chosen one for a manual pick, or every on-duty unit **in id order** for an automatic pick, so concurrent requests queue instead of deadlocking;
 3. pick, write the booking and its history row, commit, then publish the event.
 
@@ -126,7 +132,7 @@ When an ambulance is assigned, the booking stores `pickupDistanceKm`, `etaMinute
 ## Known gaps
 
 - **No sign-in or roles.** Anyone who can reach the API can dispatch. The UI shows a fixed "Dispatcher" badge.
-- **No "To hospital" step or destination hospital.** The design has both; the API stops at `arrived → completed` and stores no hospital, so the board has four columns.
+- **Destination hospital is free text.** There is no hospitals table yet, so the same hospital can be spelled two ways.
 - **No human booking numbers.** The UI shows `RD-` plus the first 6 characters of the UUID.
 - **Search is in the browser.** `GET /bookings` has no text search or date filter, so the Bookings screen loads up to 100 matching bookings and searches those.
 - **The New booking preview copies backend rules.** The "nearest free ambulances" list and its ETA mirror the dispatch and ETA rules in the frontend; the API still decides at assignment.
@@ -140,7 +146,7 @@ When an ambulance is assigned, the booking stores `pickupDistanceKm`, `etaMinute
 ## Next steps
 
 1. **Sign-in and roles** (dispatcher, admin), and record who created and moved each booking.
-2. **Complete the trip model:** a `to_hospital` status, a hospitals table and a destination per booking, and readable booking numbers.
+2. **A hospitals table** (name, location, ER capacity) to replace the free-text destination, plus readable booking numbers.
 3. **Server-side search and date filter** on `GET /bookings` (`?q=`, `?date=`).
 4. **Transactional outbox and a dead-letter queue** for notifications, plus storing processed event ids so SMS are sent exactly once; expose sent messages per booking.
 5. **Live locations:** an endpoint for crew devices to post GPS, then a routing API for real ETAs that update while en route.

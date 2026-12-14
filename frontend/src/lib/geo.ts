@@ -71,7 +71,7 @@ export function previewDispatch(
   ambulances: readonly Ambulance[],
 ): { nearby: NearbyUnit[]; pick: NearbyUnit | null } {
   const ranked = ambulances
-    .filter((a) => a.isAvailable && a.currentLat !== null && a.currentLng !== null)
+    .filter((a) => a.status === 'available' && a.currentLat !== null && a.currentLng !== null)
     .map((a) => ({ ambulance: a, km: haversineKm(pickup, { lat: a.currentLat!, lng: a.currentLng! }) }))
     .sort((a, b) => a.km - b.km);
   const wantsAls = priority === 'critical' || requestedType === 'ALS';

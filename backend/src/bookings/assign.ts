@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { listAmbulances } from '../ambulances/repository.js';
 import { withTransaction } from '../db/transaction.js';
-import { type BookingStatus, transition } from '../domain/bookingStatus.js';
+import { ACTIVE_STATUSES, type BookingStatus, transition } from '../domain/bookingStatus.js';
 import { haversineKm, pickAmbulance } from '../domain/dispatch.js';
 import { estimateEta } from '../domain/eta.js';
 import { HttpError } from '../errors.js';
@@ -137,8 +137,8 @@ async function lockRequestedAmbulance(client: PoolClient, ambulanceId: string, b
 
   // Runs after the lock, so it sees any assignment another transaction just committed.
   const active = await client.query(
-    `SELECT 1 FROM bookings WHERE ambulance_id = $1 AND status IN ('assigned', 'en_route', 'arrived')`,
-    [ambulanceId],
+    `SELECT 1 FROM bookings WHERE ambulance_id = $1 AND status = ANY($2::booking_status[])`,
+    [ambulanceId, ACTIVE_STATUSES],
   );
   if (active.rowCount) {
     throw new HttpError(409, 'ambulance_unavailable', `${ambulance.callSign} is already on another booking`);

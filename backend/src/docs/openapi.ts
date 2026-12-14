@@ -46,13 +46,13 @@ export const openApiSpec = {
         tags: ['Bookings'],
         summary: 'List bookings',
         description:
-          'Sorted most urgent first (critical, high, normal), then oldest first. ' +
-          'Filters take a comma-separated list, e.g. `status=pending,assigned`.',
+          'Sorted most urgent first (critical, urgent, normal), then oldest first. ' +
+          'Filters take a comma-separated list, e.g. `status=requested,assigned`.',
         parameters: [
           {
             name: 'status',
             in: 'query',
-            schema: { type: 'string', example: 'pending,assigned' },
+            schema: { type: 'string', example: 'requested,assigned' },
             description: `Any of: ${BOOKING_STATUSES.join(', ')}`,
           },
           {
@@ -81,7 +81,7 @@ export const openApiSpec = {
       post: {
         tags: ['Bookings'],
         summary: 'Create a booking',
-        description: 'Creates a booking in status `pending` with its first history entry.',
+        description: 'Creates a booking in status `requested` with its first history entry.',
         requestBody: {
           required: true,
           content: {
@@ -93,6 +93,7 @@ export const openApiSpec = {
                 pickupAddress: 'Road No. 12, Banjara Hills',
                 pickupLat: 17.4156,
                 pickupLng: 78.4347,
+                destinationHospital: 'Osmania General Hospital',
                 requestedType: 'ALS',
                 priority: 'critical',
                 notes: 'Chest pain, conscious',
@@ -142,7 +143,7 @@ export const openApiSpec = {
     '/bookings/{id}/assign': {
       post: {
         tags: ['Bookings'],
-        summary: 'Assign an ambulance to a pending booking',
+        summary: 'Assign an ambulance to a requested booking',
         description:
           'Send `{}` (or no body) to auto-assign: a free ALS for critical or ALS-requested bookings, ' +
           'otherwise the nearest free unit. Send `{ "ambulanceId": "..." }` to choose one yourself. ' +
@@ -173,7 +174,7 @@ export const openApiSpec = {
             error: { code: 'ambulance_not_found', message: 'No ambulance with id 00000000-0000-4000-8000-000000000000' },
           }),
           409: errorResponse(
-            'invalid_transition (not pending), ambulance_unavailable (off duty or busy), or no_ambulance_available',
+            'invalid_transition (not requested), ambulance_unavailable (off duty or busy), or no_ambulance_available',
             { error: { code: 'ambulance_unavailable', message: 'HYD-ALS-01 is already on another booking' } },
           ),
         },
@@ -184,8 +185,8 @@ export const openApiSpec = {
         tags: ['Bookings'],
         summary: 'Move a booking along its lifecycle',
         description:
-          'Allowed moves: assigned to en_route, en_route to arrived, arrived to completed; cancelled from ' +
-          'pending, assigned or en_route (a `note` with the reason is required). Completing or cancelling ' +
+          'Allowed moves: assigned to en_route, en_route to at_pickup, at_pickup to to_hospital, to_hospital to ' +
+          'completed; cancelled from requested, assigned, en_route or at_pickup (a `note` with the reason is required). Completing or cancelling ' +
           'frees the ambulance in the same transaction. To assign, use POST /bookings/{id}/assign.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
         requestBody: {
@@ -217,7 +218,7 @@ export const openApiSpec = {
             error: { code: 'booking_not_found', message: 'No booking with id 00000000-0000-4000-8000-000000000000' },
           }),
           409: errorResponse('Move not allowed from the current status', {
-            error: { code: 'invalid_transition', message: 'Cannot move booking from pending to en_route' },
+            error: { code: 'invalid_transition', message: 'Cannot move booking from requested to en_route' },
           }),
         },
       },
@@ -226,7 +227,7 @@ export const openApiSpec = {
       get: {
         tags: ['Ambulances'],
         summary: 'List all ambulances with availability',
-        description: '`isAvailable` = on duty and no active booking. Sorted by call sign.',
+        description: '`status` is `available` when on duty with no active booking, otherwise `busy` (`isOnDuty` tells off duty apart). Sorted by call sign.',
         responses: {
           200: {
             description: 'The whole fleet',
@@ -247,7 +248,7 @@ export const openApiSpec = {
         tags: ['Summary'],
         summary: 'Daily figures for the summary screen',
         description:
-          'Counts bookings created on one local day in Hyderabad (Asia/Kolkata). Time to pickup is booking created → arrived. `perHour` covers only hours that have started.',
+          'Counts bookings created on one local day in Hyderabad (Asia/Kolkata). Time to pickup is requested (created) → at_pickup. `perHour` covers only hours that have started.',
         parameters: [
           {
             name: 'date',
@@ -342,6 +343,7 @@ export const openApiSpec = {
           pickupAddress: { type: 'string' },
           pickupLat: { type: 'number' },
           pickupLng: { type: 'number' },
+          destinationHospital: { type: 'string' },
           requestedType: { type: 'string', enum: ['BLS', 'ALS'] },
           priority: bookingPriority,
           notes: { type: 'string', nullable: true },
@@ -394,7 +396,7 @@ export const openApiSpec = {
           currentLng: { type: 'number', nullable: true },
           locationUpdatedAt: { ...dateTime, nullable: true },
           activeBookingId: nullableUuid,
-          isAvailable: { type: 'boolean' },
+          status: { type: 'string', enum: ['available', 'busy'] },
         },
       },
       Error: {

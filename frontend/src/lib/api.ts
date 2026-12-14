@@ -3,8 +3,15 @@
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
-export type BookingStatus = 'pending' | 'assigned' | 'en_route' | 'arrived' | 'completed' | 'cancelled';
-export type Priority = 'critical' | 'high' | 'normal';
+export type BookingStatus =
+  | 'requested'
+  | 'assigned'
+  | 'en_route'
+  | 'at_pickup'
+  | 'to_hospital'
+  | 'completed'
+  | 'cancelled';
+export type Priority = 'critical' | 'urgent' | 'normal';
 export type AmbulanceType = 'BLS' | 'ALS';
 
 export type Booking = {
@@ -14,6 +21,7 @@ export type Booking = {
   pickupAddress: string;
   pickupLat: number;
   pickupLng: number;
+  destinationHospital: string;
   requestedType: AmbulanceType;
   priority: Priority;
   notes: string | null;
@@ -43,7 +51,7 @@ export type Ambulance = {
   registrationNumber: string;
   type: AmbulanceType;
   isOnDuty: boolean;
-  isAvailable: boolean;
+  status: 'available' | 'busy'; // available = on duty and no active booking
   activeBookingId: string | null;
   currentLat: number | null;
   currentLng: number | null;
@@ -72,6 +80,7 @@ export type NewBooking = {
   pickupAddress: string;
   pickupLat: number;
   pickupLng: number;
+  destinationHospital: string;
   priority: Priority;
   requestedType: AmbulanceType;
   notes?: string;
@@ -121,7 +130,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-export const ACTIVE_STATUSES = ['pending', 'assigned', 'en_route', 'arrived'] as const;
+export const ACTIVE_STATUSES = ['requested', 'assigned', 'en_route', 'at_pickup', 'to_hospital'] as const;
 export type ActiveStatus = (typeof ACTIVE_STATUSES)[number];
 
 /** Active bookings, already sorted by the API: critical first, then oldest first. */

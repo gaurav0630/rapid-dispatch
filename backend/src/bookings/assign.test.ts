@@ -44,6 +44,7 @@ async function createBooking(pickup = SPOT): Promise<string> {
       pickupAddress: 'Test spot',
       pickupLat: pickup.lat,
       pickupLng: pickup.lng,
+      destinationHospital: 'Test Hospital',
     }),
   });
   const { id } = await res.json();
@@ -63,7 +64,7 @@ async function assign(bookingId: string, ambulanceId?: string) {
 /** Closes every test booking, so our ambulances are free again for the next test. */
 async function freeAmbulances() {
   await pool.query(
-    `UPDATE bookings SET status = 'cancelled' WHERE id = ANY($1::uuid[]) AND status <> 'pending'`,
+    `UPDATE bookings SET status = 'cancelled' WHERE id = ANY($1::uuid[]) AND status <> 'requested'`,
     [bookingIds],
   );
 }
@@ -161,7 +162,7 @@ describe('POST /bookings/:id/assign: single requests', () => {
     expect(json.status).toBe('assigned');
     expect([ambA, ambB]).toContain(json.ambulanceId);
     expect(json.history).toHaveLength(2);
-    expect(json.history[1]).toMatchObject({ fromStatus: 'pending', toStatus: 'assigned', ambulanceId: json.ambulanceId });
+    expect(json.history[1]).toMatchObject({ fromStatus: 'requested', toStatus: 'assigned', ambulanceId: json.ambulanceId });
     expect(json.history[1].note).toMatch(/^Auto-assigned TEST-RACE-[AB], nearest free unit \(0\.0 km, ETA 1 min\)$/);
   });
 
@@ -223,7 +224,7 @@ describe('POST /bookings/:id/assign: single requests', () => {
     expect(json.error).toEqual({ code: 'ambulance_unavailable', message: 'TEST-RACE-OFF is off duty' });
   });
 
-  it('409 when the booking is not pending any more', async () => {
+  it('409 when the booking is not requested any more', async () => {
     await freeAmbulances();
     const booking = await createBooking();
     await pool.query(`UPDATE bookings SET status = 'cancelled' WHERE id = $1`, [booking]);

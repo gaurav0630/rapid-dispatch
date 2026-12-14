@@ -63,7 +63,7 @@ export function BookingCard({ booking, ambulance, now, onChanged, onOpen }: Prop
           {shortId(booking.id)}
         </button>
         {now !== null && (
-          <span className={`${styles.ago} ${critical && booking.status === 'pending' ? styles.agoUrgent : ''}`}>
+          <span className={`${styles.ago} ${critical && booking.status === 'requested' ? styles.agoUrgent : ''}`}>
             {minutesSince(booking.createdAt, now)}m ago
           </span>
         )}
@@ -72,6 +72,10 @@ export function BookingCard({ booking, ambulance, now, onChanged, onOpen }: Prop
       <div className={styles.line}>
         <span className={styles.lbl}>From</span>
         {booking.pickupAddress}
+      </div>
+      <div className={styles.line}>
+        <span className={styles.lbl}>To</span>
+        {booking.destinationHospital}
       </div>
       {booking.notes && (
         <div className={styles.line}>
@@ -99,7 +103,7 @@ export function BookingCard({ booking, ambulance, now, onChanged, onOpen }: Prop
         </div>
       )}
 
-      {booking.status === 'pending' && (
+      {booking.status === 'requested' && (
         <button type="button" className={`btn btn-primary ${error ? '' : styles.firstAction}`} disabled={busy} onClick={() => run(assign)}>
           {busy ? 'Assigning…' : error ? 'Retry with next nearest' : wantsAls ? 'Assign nearest ALS' : 'Assign nearest'}
         </button>

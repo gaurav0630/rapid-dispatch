@@ -8,14 +8,14 @@ export type LatLng = { lat: number; lng: number };
 export type Candidate = {
   id: string;
   type: 'BLS' | 'ALS';
-  isAvailable: boolean; // on duty and no active booking
+  status: 'available' | 'busy'; // available = on duty and no active booking
   currentLat: number | null;
   currentLng: number | null;
 };
 
 export type DispatchRequest = {
   pickup: LatLng;
-  priority: 'critical' | 'high' | 'normal';
+  priority: 'critical' | 'urgent' | 'normal';
   requestedType: 'BLS' | 'ALS';
 };
 
@@ -56,7 +56,7 @@ export function haversineKm(a: LatLng, b: LatLng): number {
  */
 export function pickAmbulance<C extends Candidate>(request: DispatchRequest, candidates: readonly C[]): DispatchPick<C> | null {
   const ranked = candidates
-    .filter((c) => c.isAvailable && c.currentLat !== null && c.currentLng !== null)
+    .filter((c) => c.status === 'available' && c.currentLat !== null && c.currentLng !== null)
     .map((c) => ({
       ambulance: c,
       distanceKm: haversineKm(request.pickup, { lat: c.currentLat!, lng: c.currentLng! }),

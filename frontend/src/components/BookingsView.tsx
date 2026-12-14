@@ -19,11 +19,11 @@ const PAGE_SIZES = [10, 25, 50] as const;
 // With a search term, this many bookings are loaded and searched in the browser:
 // the API has no text search yet.
 const SEARCH_LIMIT = 100;
-const STATUSES: BookingStatus[] = ['pending', 'assigned', 'en_route', 'arrived', 'completed', 'cancelled'];
+const STATUSES: BookingStatus[] = ['requested', 'assigned', 'en_route', 'at_pickup', 'to_hospital', 'completed', 'cancelled'];
 const STATUS_FILTER = [{ value: '' as const, label: 'All statuses' }, ...STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))];
 const PRIORITY_FILTER = [
   { value: '' as const, label: 'All priorities' },
-  ...(['critical', 'high', 'normal'] as const).map((p) => ({ value: p, label: PRIORITY_LABEL[p] })),
+  ...(['critical', 'urgent', 'normal'] as const).map((p) => ({ value: p, label: PRIORITY_LABEL[p] })),
 ];
 
 /** Patient name, phone digits or booking number ("RD-3F2A9C" or the start of the id). */
@@ -183,7 +183,7 @@ function BookingsView({ initialSearch }: { initialSearch: string }) {
                   <th scope="col" style={{ width: '16%' }}>Patient</th>
                   <th scope="col" style={{ width: '9%' }}>Priority</th>
                   <th scope="col" style={{ width: '12%' }}>Status</th>
-                  <th scope="col" style={{ width: '22%' }}>Pickup</th>
+                  <th scope="col" style={{ width: '22%' }}>Pickup → hospital</th>
                   <th scope="col" style={{ width: '14%' }}>Ambulance</th>
                   <th scope="col" style={{ width: '8%' }}>Created</th>
                   <th scope="col" className="num" style={{ width: '8%' }}>Updated</th>
@@ -207,7 +207,10 @@ function BookingsView({ initialSearch }: { initialSearch: string }) {
                       <td>
                         <StatusChip status={b.status} />
                       </td>
-                      <td className={styles.address}>{b.pickupAddress}</td>
+                      <td className={styles.address} title={`${b.pickupAddress} → ${b.destinationHospital}`}>
+                        {b.pickupAddress}
+                        <div className="faint">→ {b.destinationHospital}</div>
+                      </td>
                       {ambulance ? (
                         <td className="mono">{formatRegistration(ambulance.registrationNumber)}</td>
                       ) : (
