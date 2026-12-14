@@ -81,9 +81,7 @@ export function CreateBookingForm({ onCreated }: { onCreated: () => Promise<void
   }
 
   return (
-    <form className={`panel ${styles.form}`} onSubmit={submit}>
-      <h2>New booking</h2>
-
+    <form className={styles.form} onSubmit={submit}>
       <Field label="Patient name" error={fieldError('patientName')}>
         <input value={form.patientName} onChange={set('patientName')} />
       </Field>

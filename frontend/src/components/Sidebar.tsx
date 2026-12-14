@@ -64,8 +64,8 @@ export function Sidebar() {
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
       >
-        {icon(collapsed ? <path d="M9 6l6 6-6 6" /> : <path d="M15 6l-6 6 6 6" />)}
-        <span className={styles.label}>Collapse</span>
+        {icon(<path d="M4 6h16M4 12h16M4 18h16" />)}
+        <span className={styles.label}>Menu</span>
       </button>
 
       <nav aria-label="Main">

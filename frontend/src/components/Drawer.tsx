@@ -28,7 +28,9 @@ export function Drawer({ title, onClose, children }: Props) {
     closeRef.current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current();
+      // A child that already used Escape (an open dropdown closing itself) calls preventDefault:
+      // then only that child closes, not the whole drawer.
+      if (e.key === 'Escape' && !e.defaultPrevented) onCloseRef.current();
     };
     document.addEventListener('keydown', onKey);
     // The page behind should not scroll while the drawer is open.

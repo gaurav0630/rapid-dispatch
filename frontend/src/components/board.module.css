@@ -25,17 +25,10 @@
   color: #c9ced6;
 }
 
-.layout {
-  display: grid;
-  grid-template-columns: 320px 1fr;
-  gap: 20px;
-  align-items: start;
-}
-
-/* ---------- New booking form ---------- */
+/* ---------- New booking form (inside the drawer) ---------- */
 .form {
-  position: sticky;
-  top: 16px;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 .row {
@@ -147,13 +140,18 @@
   flex: 1;
 }
 
+/* ---------- Loading skeleton ---------- */
+.cardSkeleton {
+  border-left-color: var(--border);
+}
+.kpiSkeleton {
+  display: block;
+  width: 48px;
+  height: 30px;
+  margin: 3px 0;
+}
+
 @media (max-width: 1200px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-  .form {
-    position: static;
-  }
   .columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
