@@ -12,23 +12,42 @@ frontend/   Next.js dispatcher board, TypeScript (strict)
 docker-compose.yml
 ```
 
-## Run (current state)
+## Run
+
+### Everything in Docker (one command)
 
 ```bash
-docker compose up -d db          # start Postgres
-cd backend && npm install && npm run migrate && npm run seed && npm run dev   # API on http://localhost:4000/health
+docker compose up --build
+```
+
+This starts, in order: Postgres → migrations → seed (12 ambulances) → API → UI. Migrations and seed are one-off jobs that exit when done, and both are safe to re-run on every start.
+
+- UI: http://localhost:3000 (Board, Bookings, Fleet, Summary)
+- API: http://localhost:4000, with Swagger UI at http://localhost:4000/docs and the raw spec at http://localhost:4000/openapi.json
+- Postgres: `localhost:5433` (user `rapid`, password `rapid`, database `rapid_dispatch`)
+
+If ports 3000 or 4000 are taken: `API_PORT=4100 WEB_PORT=3100 docker compose up --build`. The UI is rebuilt so the browser calls the moved API.
+
+Stop with `docker compose down`. Add `-v` to delete the database too.
+
+### Local development (hot reload)
+
+```bash
+docker compose up -d db          # only Postgres in Docker
+cd backend && npm install && npm run migrate && npm run seed && npm run dev   # API on http://localhost:4000
 cd frontend && npm install && npm run dev  # UI on http://localhost:3000
 ```
 
-API docs (Swagger UI, try requests from the browser): http://localhost:4000/docs. Raw OpenAPI spec: http://localhost:4000/openapi.json
+### SQS mode
 
-By default notifications use an in-memory queue, and the SMS consumer runs inside the API, so SMS lines appear in the API's log. To use SQS with a separate consumer:
+By default notifications use an in-memory queue, and the SMS consumer runs inside the API, so SMS lines appear in the API's log. To use SQS (LocalStack) with a separate consumer:
 
 ```bash
-docker compose up -d localstack                    # local SQS on :4566
-cd backend && QUEUE_DRIVER=sqs npm run dev         # API publishes to SQS
-cd backend && QUEUE_DRIVER=sqs npm run consumer    # separate process, logs each SMS
+QUEUE_DRIVER=sqs docker compose --profile sqs up --build   # adds LocalStack + the consumer service
+docker compose logs -f consumer                            # one line per SMS
 ```
+
+Without Docker for the app: `docker compose up -d localstack`, then `QUEUE_DRIVER=sqs npm run dev` and `QUEUE_DRIVER=sqs npm run consumer` in `backend/`.
 
 ## Design choices
 
